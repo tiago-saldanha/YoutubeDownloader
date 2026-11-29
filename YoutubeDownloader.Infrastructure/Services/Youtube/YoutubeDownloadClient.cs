@@ -95,7 +95,7 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
             while ((read = await input.ReadAsync(buffer, cancellationToken)) != 0)
             {
                 if (read > limit - bytes)
-                    throw new DownloadLimitException("A media stream exceeded its declared size.");
+                    throw new DownloadLimitException(DownloadLimitReason.SourceSizeChanged, "A media stream exceeded its declared size.");
 
                 await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
                 bytes += read;

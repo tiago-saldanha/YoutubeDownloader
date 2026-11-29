@@ -13,12 +13,14 @@ namespace YoutubeDownloader.Infrastructure.Services
         private readonly Lock _gate = new();
         private readonly Dictionary<Guid, DownloadStorageEntry> _entries = [];
 
+        public bool CanFitInput(long inputBytes) => inputBytes > 0 && inputBytes < options.MaxJobBytes;
+
         public DownloadWorkspace CreateWorkspace(long inputBytes)
         {
             lock (_gate)
             {
-                if (inputBytes <= 0 || inputBytes >= options.MaxJobBytes)
-                    throw new DownloadLimitException("The selected media exceeds the per-job storage limit.");
+                if (!CanFitInput(inputBytes))
+                    throw new DownloadLimitException(DownloadLimitReason.JobStorageLimit, "The selected media exceeds the per-job storage limit.");
 
                 Directory.CreateDirectory(root);
                 var usedBudget = _entries.Values.Sum(entry => entry.ReservedBytes);
@@ -27,7 +29,7 @@ namespace YoutubeDownloader.Infrastructure.Services
                 var volume = new DriveInfo(OperatingSystem.IsWindows() ? Path.GetPathRoot(root)! : root);
                 if (options.MaxJobBytes > options.MaxStorageBytes - usedBudget ||
                     options.MaxJobBytes > volume.AvailableFreeSpace - options.MinFreeBytes - activeBudget)
-                    throw new DownloadLimitException("There is not enough storage available for this download.");
+                    throw new DownloadLimitException(DownloadLimitReason.ServerStorageUnavailable, "There is not enough storage available for this download.");
 
                 var id = Guid.NewGuid();
                 var workPath = Path.Combine(GetDirectory(id), "work");
@@ -51,7 +53,7 @@ namespace YoutubeDownloader.Infrastructure.Services
                 var stagedFile = Path.Combine(workspace.Path, name);
                 var bytes = new FileInfo(stagedFile).Length;
                 if (bytes >= workspace.OutputLimit)
-                    throw new DownloadLimitException("The output exceeds the per-job storage limit.");
+                    throw new DownloadLimitException(DownloadLimitReason.JobStorageLimit, "The output exceeds the per-job storage limit.");
                 if (bytes == 0)
                     throw new IOException("FFmpeg produced an empty file.");
 
