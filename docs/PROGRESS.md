@@ -53,3 +53,13 @@ Issue [#55](https://github.com/tiago-saldanha/YoutubeDownloader/issues/55). A Ap
 - Uma verificação de integração temporária cobriu resolução indisponível, mudança no manifesto, classificação e download único de faixa combinada e remoção de temporários após cancelar. Um segundo teste interrompeu um processo real de FFmpeg durante a codificação.
 - `ffprobe` confirmou MP4 H.264/AAC, WebM VP9/Opus, MKV VP9/Opus e MP3 com uma faixa de áudio e sem vídeo. A comparação de quadros decodificados confirmou a preservação do vídeo, e a inspeção do cabeçalho EBML distinguiu MKV de WebM.
 - Os arquivos da verificação foram gerados com entradas sintéticas. O FFmpeg Windows do repositório é de 2016. Para AV1, configure uma versão atual via `Ffmpeg__Path`. A escolha do binário de deploy segue na #60.
+
+## Fase 4 · Armazenamento privado e entrega por sessão
+
+Issue [#56](https://github.com/tiago-saldanha/YoutubeDownloader/issues/56). O host emite um cookie protegido de sessão anônima na página inicial. O Blazor usa a identidade autenticada para registrar o proprietário do resultado. O endpoint de entrega verifica o proprietário em cada tentativa e retorna 404 para IDs ausentes, expirados ou de outra sessão.
+
+- Faixas e saídas ficam em `App_Data/downloads`, fora de `wwwroot`. `Downloads__Root` pode apontar para um diretório dedicado a uma instância. O host bloqueia a rota estática legada e exclui os diretórios de mídia da publicação.
+- Os 15 minutos de retenção começam quando o arquivo concluído é disponibilizado. A entrega por streaming suporta nova tentativa e retomada por HTTP Range com ETag. Uma leitura já iniciada pode terminar após a expiração.
+- O worker preserva processamento e leitores ativos, tenta novamente exclusões que falharam e remove diretórios órfãos após reinício. O índice dos arquivos publicados vive em memória nesta fase. Após reiniciar, as mídias anteriores são limpas e precisam ser solicitadas novamente. O histórico de 24 horas será implementado nas próximas fases.
+- Build e restore da solução .NET 10 passaram com zero avisos e erros. `dotnet test` concluiu sem casos, pois a solução ainda não possui suíte permanente.
+- Smoke test no host Web real verificou cookie na página inicial e 404 para um arquivo existente no caminho estático legado. A verificação de integração temporária em Windows cobriu duas sessões independentes, cookie inválido, ID inexistente, download integral, retomada com Range e ETag, bloqueio na expiração, preservação de leitura ativa, remoção de parciais e órfãos e repetição de uma exclusão que falhou.

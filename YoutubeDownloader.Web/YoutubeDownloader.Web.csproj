@@ -17,6 +17,7 @@
 
 	<ItemGroup>
 	  <Folder Include="wwwroot\" />
+	  <Content Remove="App_Data\**;wwwroot\downloads\**" />
 	</ItemGroup>
 
 </Project>

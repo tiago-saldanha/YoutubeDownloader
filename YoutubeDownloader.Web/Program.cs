@@ -26,10 +26,20 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-app.UseMiddleware<FileCleanupMiddleware>();
-
 app.MapControllers();
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseMiddleware<AnonymousSessionMiddleware>();
+app.Use(async (context, next) =>
+{
+    var staticPath = new PathString(context.Request.Path.Value?.Replace('\\', '/'));
+    if (staticPath.StartsWithSegments("/downloads"))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+    await next(context);
+});
 app.UseStaticFiles();
 app.UseAntiforgery();
 

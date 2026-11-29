@@ -1,36 +1,29 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using YoutubeDownloader.Infrastructure.Interfaces.Cache;
-using YoutubeDownloader.Domain.ViewModel;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
+using YoutubeDownloader.Infrastructure.Services;
 
 namespace YoutubeDownloader.Web.Controllers
 {
     [ApiController]
     [Route("api/download")]
-    public class DownloadController(IStorageCacheService cache) : ControllerBase
+    public class DownloadController(DownloadStorage storage) : ControllerBase
     {
-        [HttpGet("{id}")]
-        public IActionResult Download(string id)
+        [HttpGet("{id:guid}")]
+        public IActionResult Download(Guid id)
         {
-            var output = cache.Get(id);
+            Response.Headers.CacheControl = "private, no-store";
+            if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var ownerId))
+                return NotFound();
 
-            if (output is DownloadFileViewModel command)
-            {
-                HttpContext.Items["cleanup-file"] = command.FilePath;
+            var download = storage.TryOpen(id, ownerId);
+            if (download is null)
+                return NotFound();
 
-                cache.Remove(id);
-                var stream = new FileStream(
-                    command.FilePath,
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.Read);
-
-                return new FileStreamResult(stream, command.ContentType)
-                {
-                    FileDownloadName = command.FileName,
-                };
-            }
-
-            return NotFound();
+            Response.RegisterForDispose(download);
+            var entityTag = new EntityTagHeaderValue($"\"{id:N}\"");
+            return File(download.Stream, "application/octet-stream", download.FileName,
+                lastModified: null, entityTag, enableRangeProcessing: true);
         }
     }
 }

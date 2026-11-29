@@ -18,7 +18,8 @@ namespace YoutubeDownloader.Application.Services
         }
 
         public async Task<DownloadFileViewModel> DownloadFileAsync(
-            DownloadCommand command, 
+            DownloadCommand command,
+            Guid ownerId,
             IProgress<double> progress, 
             CancellationToken cancellationToken)
         {
@@ -26,7 +27,7 @@ namespace YoutubeDownloader.Application.Services
                 "Starting {Format} download for video [{VideoId}].",
                 command.Format,
                 command.VideoId);
-            return await youtubeService.DownloadFileAsync(command, progress, cancellationToken);
+            return await youtubeService.DownloadFileAsync(command, ownerId, progress, cancellationToken);
         }
     }
 }
