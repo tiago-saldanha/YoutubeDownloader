@@ -74,3 +74,13 @@ Issue [#57](https://github.com/tiago-saldanha/YoutubeDownloader/issues/57). A AP
 - O Blazor usa a mesma fila da API e consulta seu estado enquanto está aberto. Fechar a página encerra a consulta local e o worker continua responsável pelo job. Reiniciar o host descarta a fila e o índice em memória. O worker de limpeza remove os temporários órfãos na inicialização.
 - O build .NET 10 passou com zero avisos e erros. `dotnet test` concluiu sem casos permanentes. O teste de integração temporário cobriu HTTP 202, 429 e 503, duas execuções simultâneas, isolamento por sessão, cancelamento na fila e em execução, timeout, recuperação após falha externa, disco indisponível, orçamento de entrada e saída e entrega. Um teste com FFmpeg real confirmou o comportamento do limite de saída com mídia sintética.
 - A integração também passou no Ubuntu WSL. A verificação confirmou expiração do histórico em 24 horas e remoção, na inicialização, de um diretório órfão deixado no volume.
+
+## Fase 6 · Progresso por SignalR
+
+Issue [#58](https://github.com/tiago-saldanha/YoutubeDownloader/issues/58). O hub `/hubs/jobs` usa o mesmo cookie da API. O servidor identifica o destinatário pelo próprio cookie e envia `JobUpdated` apenas às conexões da sessão dona do job. O hub rejeita origens diferentes e encerra a conexão quando o ticket expira.
+
+- Cada atualização contém o mesmo snapshot da API, incluindo `revision`, sem caminhos internos ou identificador da sessão. Revisões crescem por job. O servidor agrupa atualizações pendentes para enviar o estado mais recente e mantém a consulta HTTP disponível quando uma conexão perde eventos.
+- Para iniciar ou reconectar, o cliente registra o handler de `JobUpdated`, abre o hub e refaz `GET /api/jobs` ou `GET /api/jobs/{id}`. Ao combinar os resultados, conserva a revisão mais alta de cada job.
+- O teste WebSocket temporário no Windows confirmou dois cookies independentes, rejeição de conexão sem cookie ou com origem diferente, progresso e estados terminais, ausência de dados internos e recuperação pela API de uma conclusão ocorrida durante a desconexão.
+- O build da solução passou sem avisos ou erros. O Blazor mantém a consulta atual. O consumidor SignalR será conectado à interface React na #59. O proxy deve preservar a origem pública para o hub na fase de deploy.
+- A mesma integração WebSocket passou no Ubuntu WSL. dotnet test concluiu sem casos, pois a solução ainda não possui suíte permanente.

@@ -14,6 +14,10 @@ namespace YoutubeDownloader.Application.Services
 
         // Only signal that work is available. Pending nodes can be removed on cancellation.
         private readonly Channel<bool> _ready = Channel.CreateBounded<bool>(1);
+        private readonly Channel<bool> _changesReady = Channel.CreateBounded<bool>(1);
+
+        // Keep the latest snapshot per job while the publisher is busy.
+        private readonly Dictionary<Guid, Change> _changes = [];
 
         public Admission Enqueue(Guid ownerId, DownloadCommand command, out Snapshot? snapshot)
         {
@@ -25,7 +29,10 @@ namespace YoutubeDownloader.Application.Services
             {
                 var now = clock.GetUtcNow();
                 foreach (var expired in _jobs.Values.Where(job => IsExpired(job, now)).ToArray())
+                {
                     _jobs.Remove(expired.Id);
+                    _changes.Remove(expired.Id);
+                }
 
                 if (_jobs.Values.Count(job => job.OwnerId == ownerId && job.FinishedAt is null) >= options.PerSession)
                     return Admission.SessionLimit;
@@ -37,7 +44,7 @@ namespace YoutubeDownloader.Application.Services
                 _jobs.Add(job.Id, job);
                 job.Node = _pending.AddLast(job);
                 _ready.Writer.TryWrite(true);
-                snapshot = ToSnapshot(job);
+                snapshot = RecordChange(job);
                 return Admission.Accepted;
             }
         }
@@ -71,11 +78,13 @@ namespace YoutubeDownloader.Application.Services
                     _pending.Remove(node);
                     job.Node = null;
                     MarkFinished(job, State.Canceled, null);
+                    RecordChange(job);
                 }
                 else if (job.State == State.Running)
                 {
                     job.State = State.Canceling;
                     job.CancellationCallbacks = job.Cancellation!.CancelAsync();
+                    RecordChange(job);
                 }
 
                 return ToSnapshot(job);
@@ -97,6 +106,7 @@ namespace YoutubeDownloader.Application.Services
                     job.Node = null;
                     job.Cancellation = new CancellationTokenSource();
                     job.State = State.Running;
+                    RecordChange(job);
                     if (_pending.Count > 0)
                         _ready.Writer.TryWrite(true);
                     return job;
@@ -111,10 +121,14 @@ namespace YoutubeDownloader.Application.Services
             if (!double.IsFinite(progress))
                 return;
 
+            var percent = (int)(Math.Clamp(progress, 0, 1) * 99);
             lock (_gate)
             {
-                if (job.State == State.Running)
-                    job.Progress = Math.Max(job.Progress, (int)(Math.Clamp(progress, 0, 1) * 99));
+                if (job.State != State.Running || percent <= job.Progress)
+                    return;
+
+                job.Progress = percent;
+                RecordChange(job);
             }
         }
 
@@ -131,11 +145,32 @@ namespace YoutubeDownloader.Application.Services
                 }
                 MarkFinished(job, canceled ? State.Canceled : succeeded ? State.Succeeded : State.Failed,
                     canceled ? null : error);
+                RecordChange(job);
                 var callbacks = job.CancellationCallbacks;
                 job.Cancellation = null;
                 job.CancellationCallbacks = Task.CompletedTask;
                 return new Completion(succeeded, callbacks);
             }
+        }
+
+        public async ValueTask<IReadOnlyList<Change>> TakeChangesAsync(CancellationToken cancellationToken)
+        {
+            await _changesReady.Reader.ReadAsync(cancellationToken);
+            lock (_gate)
+            {
+                var batch = _changes.Values.ToArray();
+                _changes.Clear();
+                return batch;
+            }
+        }
+
+        private Snapshot RecordChange(Job job)
+        {
+            job.Revision++;
+            var snapshot = ToSnapshot(job);
+            _changes[job.Id] = new Change(job.OwnerId, snapshot);
+            _changesReady.Writer.TryWrite(true);
+            return snapshot;
         }
 
         private void MarkFinished(Job job, State state, string? error)
@@ -154,7 +189,7 @@ namespace YoutubeDownloader.Application.Services
 
         private static Snapshot ToSnapshot(Job job)
             => new(job.Id, job.Command.VideoId, job.Command.Format, job.Command.Height, job.State,
-                job.Progress, job.CreatedAt, job.FinishedAt, job.DownloadId, job.Error);
+                job.Progress, job.CreatedAt, job.FinishedAt, job.DownloadId, job.Error, job.Revision);
 
         private static bool IsValid(DownloadCommand command)
             => command.VideoId is { Length: 11 } && command.VideoId.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') &&
@@ -165,7 +200,9 @@ namespace YoutubeDownloader.Application.Services
         public enum State { Queued, Running, Canceling, Succeeded, Failed, Canceled }
 
         public sealed record Snapshot(Guid Id, string VideoId, string Format, int? Height, State State, int Progress,
-            DateTimeOffset CreatedAt, DateTimeOffset? FinishedAt, Guid? DownloadId, string? Error);
+            DateTimeOffset CreatedAt, DateTimeOffset? FinishedAt, Guid? DownloadId, string? Error, long Revision);
+
+        public sealed record Change(Guid OwnerId, Snapshot Snapshot);
 
         public sealed record Completion(bool KeepDownload, Task CancellationCallbacks);
 
@@ -180,6 +217,7 @@ namespace YoutubeDownloader.Application.Services
             internal Task CancellationCallbacks { get; set; } = Task.CompletedTask;
             internal State State { get; set; }
             internal int Progress { get; set; }
+            internal long Revision { get; set; }
             internal DateTimeOffset? FinishedAt { get; set; }
             internal Guid? DownloadId { get; set; }
             internal string? Error { get; set; }

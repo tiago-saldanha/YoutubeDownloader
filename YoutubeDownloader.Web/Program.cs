@@ -29,6 +29,7 @@ if (!app.Environment.IsDevelopment())
 app.MapControllers();
 app.UseHttpsRedirection();
 app.UseAuthentication();
+app.UseAuthorization();
 app.UseMiddleware<AnonymousSessionMiddleware>();
 app.Use(async (context, next) =>
 {
@@ -42,6 +43,7 @@ app.Use(async (context, next) =>
 });
 app.UseStaticFiles();
 app.UseAntiforgery();
+app.MapDownloadJobUpdates();
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()

@@ -5,6 +5,7 @@ using YoutubeDownloader.Infrastructure.Services;
 using MudBlazor;
 using MudBlazor.Services;
 using YoutubeDownloader.Web.Services;
+using YoutubeDownloader.Web.Hubs;
 using YoutubeDownloader.Application.Interfaces;
 using YoutubeDownloader.Application.Services;
 using YoutubeDownloader.Infrastructure.Configuration;
@@ -23,6 +24,9 @@ namespace YoutubeDownloader.Web.Extensions
         {
             builder.Services.AddControllers().AddJsonOptions(options =>
                 options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
+            builder.Services.AddSignalR().AddJsonProtocol(options =>
+                options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
+            builder.Services.AddAuthorization();
             builder.Services.AddSingleton<IAppInfoService, WebAppInfoService>();
             builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
                 .AddCookie(options =>
@@ -88,6 +92,7 @@ namespace YoutubeDownloader.Web.Extensions
             builder.Services.AddSingleton(jobs);
             builder.Services.AddSingleton<DownloadJobQueue>();
             builder.Services.AddHostedService<DownloadJobWorker>();
+            builder.Services.AddHostedService<DownloadJobUpdates>();
             builder.Services.AddSingleton(TimeProvider.System);
             builder.Services.AddSingleton(services => new DownloadStorage(root, storage,
                 services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ILogger<DownloadStorage>>()));
@@ -95,6 +100,31 @@ namespace YoutubeDownloader.Web.Extensions
             builder.Services.Configure<FfmpegOptions>(builder.Configuration.GetSection("Ffmpeg"));
             return builder;
         }
+
+        public static void MapDownloadJobUpdates(this WebApplication app)
+        {
+            const string hubPath = "/hubs/jobs";
+            app.Use(async (context, next) =>
+            {
+                if (context.Request.Path.StartsWithSegments(hubPath) &&
+                    context.Request.Headers.TryGetValue("Origin", out var origin) &&
+                    !IsSameOrigin(context.Request, origin.ToString()))
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return;
+                }
+
+                await next(context);
+            });
+            app.MapHub<DownloadJobsHub>(hubPath, options => options.CloseOnAuthenticationExpiration = true)
+                .RequireAuthorization();
+        }
+
+        private static bool IsSameOrigin(HttpRequest request, string origin)
+            => Uri.TryCreate(origin, UriKind.Absolute, out var supplied) &&
+                Uri.TryCreate($"{request.Scheme}://{request.Host.ToUriComponent()}", UriKind.Absolute, out var expected) &&
+                Uri.Compare(supplied, expected, UriComponents.SchemeAndServer, UriFormat.SafeUnescaped,
+                    StringComparison.OrdinalIgnoreCase) == 0;
 
         private static bool IsWithin(string directory, string path)
         {
