@@ -28,7 +28,10 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
                 VideoId = video.Id,
                 Title = video.Title,
                 ThumbnailUrl = video.Thumbnails.GetWithHighestResolution().Url,
-                Options = GetPlans(manifest.Streams).Select(plan => plan.Option).ToArray()
+                Options = GetPlans(manifest.Streams).Select(plan => plan.Option with
+                {
+                    ExceedsStorageLimit = !storage.CanFitInput(GetInputBytes(plan, manifest.Streams))
+                }).ToArray()
             };
         }
 
@@ -43,10 +46,8 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
                 ?? throw new InvalidOperationException("This format or resolution is no longer available. Search again to refresh the options.");
 
             var audio = manifest.Streams[plan.Audio.Index];
-            var videoStream = plan.Video is { } selectedVideo && selectedVideo.Index != plan.Audio.Index
-                ? manifest.Streams[selectedVideo.Index]
-                : null;
-            var workspace = storage.CreateWorkspace(checked(audio.Size.Bytes + (videoStream?.Size.Bytes ?? 0)));
+            var videoStream = GetSeparateVideo(plan, manifest.Streams);
+            var workspace = storage.CreateWorkspace(GetInputBytes(plan, manifest.Streams));
             try
             {
                 var audioPath = Path.Combine(workspace.Path, "audio");
@@ -81,6 +82,12 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
                 storage.Finish(workspace);
             }
         }
+
+        private static long GetInputBytes(StreamDownloadPlan plan, IReadOnlyList<IStreamInfo> streams)
+            => checked(streams[plan.Audio.Index].Size.Bytes + (GetSeparateVideo(plan, streams)?.Size.Bytes ?? 0));
+
+        private static IStreamInfo? GetSeparateVideo(StreamDownloadPlan plan, IReadOnlyList<IStreamInfo> streams)
+            => plan.Video is { } video && video.Index != plan.Audio.Index ? streams[video.Index] : null;
 
         private static IEnumerable<StreamDownloadPlan> GetPlans(IReadOnlyList<IStreamInfo> streams)
             => StreamSelection.GetPlans(streams.Select((stream, index) =>

@@ -49,7 +49,7 @@ namespace YoutubeDownloader.Web.Services
             }
             catch (DownloadLimitException ex)
             {
-                error = ex.Message;
+                error = ex.Reason.ToString();
             }
             catch (Exception ex)
             {

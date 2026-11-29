@@ -133,6 +133,8 @@ export function JobList({ jobs, currentVideo, connected, loading, historyError, 
 
 function jobError(error: string) {
   if (error.includes('time limit')) return 'O tempo limite de processamento foi atingido.'
-  if (error.includes('storage') || error.includes('size')) return 'O download excedeu o espaço disponível.'
+  if (error === 'JobStorageLimit') return 'O download excedeu o limite por download. Tente uma resolução menor.'
+  if (error === 'ServerStorageUnavailable') return 'O servidor está sem espaço para este download. Tente novamente mais tarde.'
+  if (error === 'SourceSizeChanged') return 'A faixa de origem excedeu o tamanho informado. Busque o vídeo novamente.'
   return 'Não foi possível concluir este download. Tente novamente.'
 }

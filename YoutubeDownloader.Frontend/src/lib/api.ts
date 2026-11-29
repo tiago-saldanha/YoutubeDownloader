@@ -1,5 +1,5 @@
 export type Format = 'mp4' | 'webm' | 'mkv' | 'mp3'
-export type DownloadOption = { format: Format; height: number | null; estimatedInputSize: number }
+export type DownloadOption = { format: Format; height: number | null; estimatedInputSize: number; exceedsStorageLimit: boolean }
 export type Manifest = { videoId: string; title: string; thumbnailUrl: string; options: DownloadOption[] }
 export type JobState = 'queued' | 'running' | 'canceling' | 'succeeded' | 'failed' | 'canceled'
 export type Job = {

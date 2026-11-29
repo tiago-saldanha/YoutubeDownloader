@@ -79,11 +79,16 @@ export function VideoOptions({ video, option, onOption, onDownload, busy, notice
               <p className="text-sm font-semibold">~{size.format(option.estimatedInputSize)} MB</p>
               <p className="text-sm text-muted-foreground">Tamanho das faixas de origem</p>
             </div>
-            <Button type="button" onClick={onDownload} disabled={busy}>
+            <Button type="button" onClick={onDownload} disabled={busy || option.exceedsStorageLimit}>
               {busy ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Download aria-hidden="true" />}
               Iniciar download
             </Button>
           </div>
+          {option.exceedsStorageLimit && (
+            <p role="status" className="text-sm font-medium text-primary">
+              As faixas desta opção já excedem o limite por download. Escolha uma resolução menor ou outro formato.
+            </p>
+          )}
           {notice && <p role="status" className="text-sm font-medium text-[#276549]">{notice}</p>}
           {error && <p role="alert" className="text-sm font-medium text-primary">{error}</p>}
         </div>
