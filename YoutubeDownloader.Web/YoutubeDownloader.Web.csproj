@@ -1,19 +1,18 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
 
 	<PropertyGroup>
-		<TargetFramework>net8.0</TargetFramework>
+		<TargetFramework>net10.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
 	</PropertyGroup>
 
 	<ItemGroup>
 		<PackageReference Include="MudBlazor" Version="8.15.0" />
-		<PackageReference Include="YoutubeExplode.Converter" Version="6.5.7" />
 	</ItemGroup>
 
 	<ItemGroup>
-	  <ProjectReference Include="..\YoutubeDownloader.Core\YoutubeDownloader.Core.csproj" />
-	  <ProjectReference Include="..\YoutubeDownloader.SharedUI\YoutubeDownloader.SharedUI.csproj" />
+	  <ProjectReference Include="..\YoutubeDownloader.Application\YoutubeDownloader.Application.csproj" />
+	  <ProjectReference Include="..\YoutubeDownloader.Infrastructure\YoutubeDownloader.Infrastructure.csproj" />	  <ProjectReference Include="..\YoutubeDownloader.SharedUI\YoutubeDownloader.SharedUI.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

@@ -1,4 +1,4 @@
-﻿namespace YoutubeDownloader.Core.Exceptions
+namespace YoutubeDownloader.Application.Exceptions
 {
     public sealed class DownloadStreamAppException : Exception
     {

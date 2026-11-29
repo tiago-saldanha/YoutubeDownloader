@@ -1,10 +1,9 @@
-﻿using MudBlazor;
+using MudBlazor;
 using MudBlazor.Services;
 using System.Threading.Channels;
 using YoutubeDownloader.Web.Services;
-using YoutubeDownloader.Core.Interfaces;
-using YoutubeDownloader.Core.Services;
-using YoutubeDownloader.Domain.Interfaces;
+using YoutubeDownloader.Application.Interfaces;
+using YoutubeDownloader.Application.Services;
 using YoutubeDownloader.Infrastructure.Configuration;
 using YoutubeDownloader.Infrastructure.Interfaces.Cache;
 using YoutubeDownloader.Infrastructure.Interfaces.Ffpmeg;
@@ -22,7 +21,6 @@ namespace YoutubeDownloader.Web.Extensions
         public static WebApplicationBuilder ConfigureWeb(this WebApplicationBuilder builder)
         {
             builder.Services.AddControllers();
-            builder.Services.AddSingleton<IDeviceService, WebDeviceService>();
             builder.Services.AddSingleton<IAppInfoService, WebAppInfoService>();
             builder.Services.AddSingleton<Channel<string>>(_ => Channel.CreateUnbounded<string>());
             builder.Services.AddMudServices(config =>

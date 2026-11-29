@@ -1,4 +1,4 @@
-﻿
+
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.11.35219.272
@@ -12,9 +12,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YoutubeDownloader.Domain", 
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YoutubeDownloader.Infrastructure", "YoutubeDownloader.Infrastructure\YoutubeDownloader.Infrastructure.csproj", "{3866E6B7-51C2-4CE4-B798-243B73D8061E}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YoutubeDownloader.Core", "YoutubeDownloader.Core\YoutubeDownloader.Core.csproj", "{E4134588-C238-AC77-CF46-D2D050613BEC}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YoutubeDownloader.Desktop", "YoutubeDownloader.Desktop\YoutubeDownloader.Desktop.csproj", "{6C1D3817-F45D-41F2-8378-3FD3BC5652C5}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YoutubeDownloader.Application", "YoutubeDownloader.Application\YoutubeDownloader.Application.csproj", "{E4134588-C238-AC77-CF46-D2D050613BEC}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "YoutubeDownloader.SharedUI", "YoutubeDownloader.SharedUI\YoutubeDownloader.SharedUI.csproj", "{372400FD-2238-EE93-0DEC-6E19BBEC92F9}"
 EndProject
@@ -38,11 +36,6 @@ Global
 		{E4134588-C238-AC77-CF46-D2D050613BEC}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E4134588-C238-AC77-CF46-D2D050613BEC}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E4134588-C238-AC77-CF46-D2D050613BEC}.Release|Any CPU.Build.0 = Release|Any CPU
-		{6C1D3817-F45D-41F2-8378-3FD3BC5652C5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{6C1D3817-F45D-41F2-8378-3FD3BC5652C5}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{6C1D3817-F45D-41F2-8378-3FD3BC5652C5}.Debug|Any CPU.Deploy.0 = Debug|Any CPU
-		{6C1D3817-F45D-41F2-8378-3FD3BC5652C5}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{6C1D3817-F45D-41F2-8378-3FD3BC5652C5}.Release|Any CPU.Build.0 = Release|Any CPU
 		{372400FD-2238-EE93-0DEC-6E19BBEC92F9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{372400FD-2238-EE93-0DEC-6E19BBEC92F9}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{372400FD-2238-EE93-0DEC-6E19BBEC92F9}.Release|Any CPU.ActiveCfg = Release|Any CPU

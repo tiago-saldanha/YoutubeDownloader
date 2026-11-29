@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using Microsoft.Extensions.Options;
 using YoutubeDownloader.Infrastructure.Configuration;
 using YoutubeDownloader.Infrastructure.Interfaces.Ffpmeg;
@@ -11,7 +11,9 @@ namespace YoutubeDownloader.Infrastructure.Services.Ffmpeg
 
         public FfmpegService(IOptions<FfmpegOptions> options)
         {
-            var path = options.Value.Path ?? string.Empty;
+            var path = options.Value.Path;
+            if (string.IsNullOrWhiteSpace(path))
+                path = OperatingSystem.IsWindows() ? System.IO.Path.Combine("lib", "ffmpeg.exe") : "/usr/bin/ffmpeg";
 
             _ffmpegPath = System.IO.Path.IsPathRooted(path)
                 ? path
@@ -21,7 +23,7 @@ namespace YoutubeDownloader.Infrastructure.Services.Ffmpeg
             {
                 throw new FileNotFoundException(
                     $"FFmpeg not found in '{_ffmpegPath}'. " +
-                    "See appsettings.json file if binary exists.");
+                    "Configure Ffmpeg:Path or install FFmpeg at the default path.");
             }
         }
 

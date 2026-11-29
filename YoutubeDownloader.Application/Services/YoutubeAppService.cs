@@ -1,10 +1,9 @@
-﻿using Microsoft.Extensions.Logging;
-using YoutubeDownloader.Core.Interfaces;
+using Microsoft.Extensions.Logging;
+using YoutubeDownloader.Application.Interfaces;
 using YoutubeDownloader.Domain.Commands;
-using YoutubeDownloader.Domain.Interfaces;
 using YoutubeDownloader.Domain.ViewModel;
 
-namespace YoutubeDownloader.Core.Services
+namespace YoutubeDownloader.Application.Services
 {
     public class YoutubeAppService(
         IYoutubeService youtubeService, 

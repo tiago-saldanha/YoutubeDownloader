@@ -1,4 +1,4 @@
-﻿using YoutubeDownloader.Core.Interfaces;
+using YoutubeDownloader.Application.Interfaces;
 using YoutubeDownloader.Domain.Commands;
 
 namespace YoutubeDownloader.SharedUI.Models

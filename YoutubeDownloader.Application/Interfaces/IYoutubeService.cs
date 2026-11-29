@@ -1,7 +1,7 @@
-﻿using YoutubeDownloader.Domain.Commands;
+using YoutubeDownloader.Domain.Commands;
 using YoutubeDownloader.Domain.ViewModel;
 
-namespace YoutubeDownloader.Domain.Interfaces
+namespace YoutubeDownloader.Application.Interfaces
 {
     public interface IYoutubeService
     {

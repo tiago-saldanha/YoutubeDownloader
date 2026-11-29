@@ -1,6 +1,7 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using YoutubeDownloader.Domain.Commands;
-using YoutubeDownloader.Domain.Interfaces;
+using YoutubeDownloader.Domain.Extensions;
+using YoutubeDownloader.Application.Interfaces;
 using YoutubeDownloader.Domain.ViewModel;
 using YoutubeDownloader.Infrastructure.Helpers;
 using YoutubeDownloader.Infrastructure.Interfaces.Cache;
@@ -22,7 +23,18 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
             var video = await client.GetVideoAsync(command.Url, cancellationToken);
             var thumbnail = video.Thumbnails.GetWithHighestResolution().Url;
             var manifest = await client.GetManifestAsync(video.Id, cancellationToken);
-            return StreamManifestViewModel.Create(manifest, video, thumbnail);
+            return new StreamManifestViewModel
+            {
+                VideoId = video.Id,
+                Title = video.Title,
+                ThumbnailUrl = thumbnail,
+                Streams = manifest.Streams
+                    .OrderByDescending(stream => stream is IVideoStreamInfo videoStream ? videoStream.VideoCodec : stream.Container.Name)
+                    .ThenByDescending(stream => stream.Container.Name)
+                    .ThenByDescending(stream => stream.Size)
+                    .Select(MapStream)
+                    .ToArray()
+            };
         }
 
         public async Task<DownloadFileViewModel> DownloadFileAsync(
@@ -45,7 +57,7 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
             var filePath = FileSystemManager.CreateFile(audioStream.Container.Name);
 
             await client.DownloadAudioAsync(audioStream, filePath, progress, cancellationToken);
-            var download = DownloadFileViewModel.Create(filePath, command.Title, audioStream.Container.Name);
+            var download = CreateDownloadFile(filePath, command.Title, audioStream.Container.Name);
             cache.Store(download);
 
             return download;
@@ -63,10 +75,37 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
             var filePath = FileSystemManager.CreateFile(audioStream.Container.Name);
 
             await client.DownloadVideoAsync(audioStream, videoStream, filePath, progress, cancellationToken);
-            var download = DownloadFileViewModel.Create(filePath, command.Title, audioStream.Container.Name);
+            var download = CreateDownloadFile(filePath, command.Title, audioStream.Container.Name);
             cache.Store(download);
 
             return download;
+        }
+
+        private static StreamInfoViewModel MapStream(IStreamInfo stream)
+        {
+            var info = new StreamInfoViewModel
+            {
+                ContainerName = stream.Container.Name,
+                Size = stream.Size.MegaBytes
+            };
+
+            return stream switch
+            {
+                IAudioStreamInfo audio => info with { AudioCodec = audio.AudioCodec, IsAudioOnly = true },
+                IVideoStreamInfo video => info with { Resolution = video.VideoQuality.Label, VideoCodec = video.VideoCodec },
+                _ => info
+            };
+        }
+
+        private static DownloadFileViewModel CreateDownloadFile(string filePath, string title, string extension)
+        {
+            if (!File.Exists(filePath))
+                throw new FileNotFoundException("The downloaded file was not found.", filePath);
+
+            return new DownloadFileViewModel(
+                Guid.NewGuid().ToString(),
+                filePath,
+                $"{title.FormaterName()}.{extension}");
         }
 
         private VideoOnlyStreamInfo GetVideoStream(StreamManifest manifest, DownloadCommand command)

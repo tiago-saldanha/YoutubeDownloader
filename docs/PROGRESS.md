@@ -30,3 +30,15 @@ Issue [#53](https://github.com/tiago-saldanha/YoutubeDownloader/issues/53). Linh
 - Smoke test do host Web em Development. `/` retornou 200 com o conteúdo da página inicial, e `/history` retornou 404. `/settings` retornou 500 porque o host não registra `SettingsService`. `/api/download/{id}` com ID inexistente retornou 500. O cache devolve a struct padrão na falta de uma entrada e o controller tenta abrir seu caminho nulo. A fase de entrega deve cobrir IDs ausentes e expirados.
 - Testes automatizados. `dotnet test` no projeto Web encerrou com código zero, sem executar testes. A solução não tem projeto de testes.
 - Busca no YouTube e processamento de mídia foram caracterizados por leitura do código. Downloads e conversões reais ficam para a fase de mídia.
+
+## Fase 2 · .NET 10 e separação das camadas
+
+Issue [#54](https://github.com/tiago-saldanha/YoutubeDownloader/issues/54). A solução Web, Application, Domain, Infrastructure e SharedUI passa a compilar em `net10.0`.
+
+- Core passou a se chamar Application, com referência a Domain e contrato de acesso a mídia implementado por Infrastructure. Domain ficou sem dependências de pacotes e o mapeamento de YoutubeExplode e a verificação do arquivo de saída passaram para Infrastructure. YoutubeExplode e Converter permanecem em `6.6.3`.
+- O Desktop saiu da solução nesta fase pois seu alvo .NET 9 não poderia consumir as bibliotecas migradas para .NET 10. Saíram também a abertura nativa, a preferência de pasta e o histórico local legado. O Blazor Web continua disponível enquanto a interface React é preparada.
+- O build local Windows copia o FFmpeg de Infrastructure. A publicação usa o caminho configurável `Ffmpeg__Path`, com padrão Linux `/usr/bin/ffmpeg`. A imagem Docker e o teste de conversão Linux ficam para a fase de deploy e mídia.
+- Build Windows da solução com restore concluído com zero avisos e erros. A verificação dos assets confirmou Domain sem dependências e Web sem MAUI.
+- O host Web retornou HTTP 200 na home e 404 nas rotas retiradas de configurações e histórico. Um teste temporário pela DI do Web verificou mapeamento de vídeo e áudio e escolha da miniatura. O cliente real recuperou o manifesto de um vídeo público com 32 streams.
+- A publicação framework-dependent para `linux-x64` passou e foi conferida sem o executável Windows. `dotnet test` terminou sem executar testes, pois a solução ainda não tem suíte automatizada.
+- A publicação autocontida para linux-x64 também passou. O host retornou HTTP 200 no Ubuntu WSL com o FFmpeg Linux do repositório e modo de globalização invariante apenas no processo de teste, pois o WSL não tinha ICU.
