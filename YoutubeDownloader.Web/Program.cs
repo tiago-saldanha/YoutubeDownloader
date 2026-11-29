@@ -1,17 +1,10 @@
 using System.Net;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
-using MudBlazor.Services;
-using YoutubeDownloader.Web.Components;
 using YoutubeDownloader.Web.Extensions;
 using YoutubeDownloader.Web.Middlewares;
 
 var builder = WebApplication.CreateBuilder(args);
-
-builder.WebHost.UseStaticWebAssets();
-
-builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
 
 builder
     .ConfigureWeb()
@@ -19,7 +12,6 @@ builder
     .ConfigureApplication()
     .ConfigureInfrastructure();
 
-builder.Services.AddMudServices();
 builder.Services.AddProblemDetails();
 
 var reverseProxy = builder.Configuration["ReverseProxy:Address"];
@@ -78,20 +70,13 @@ app.Use(async (context, next) =>
     await next(context);
 });
 app.UseStaticFiles();
-app.UseAntiforgery();
 app.MapDownloadJobUpdates();
 
 var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
 var clientEntry = Path.Combine(webRoot, "client", "index.html");
-if (File.Exists(clientEntry))
-{
-    app.MapGet("/", () => Results.File(clientEntry, "text/html; charset=utf-8"));
-}
-else
-{
-    app.MapRazorComponents<App>()
-        .AddInteractiveServerRenderMode()
-        .AddAdditionalAssemblies(typeof(YoutubeDownloader.SharedUI.Components.Pages.Home).Assembly);
-}
+app.MapGet("/", () => File.Exists(clientEntry)
+    ? Results.File(clientEntry, "text/html; charset=utf-8")
+    : Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable,
+        title: "The React frontend has not been built. Run the frontend build or use the Vite development server."));
 
 app.Run();

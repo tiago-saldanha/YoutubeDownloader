@@ -7,13 +7,7 @@
 **/App_Data
 YoutubeDownloader.Web/wwwroot/client
 YoutubeDownloader.Web/wwwroot/downloads
-YoutubeDownloader.Infrastructure/lib/ffmpeg
 YoutubeDownloader.Infrastructure/lib/ffmpeg.exe
-YoutubeDownloader.Infrastructure/lib/ffprobe
-YoutubeDownloader.Infrastructure/lib/qt-faststart
-YoutubeDownloader.Infrastructure/lib/manpages
-YoutubeDownloader.Infrastructure/lib/model/**/*.pkl*
-YoutubeDownloader.Infrastructure/lib/model/**/*.model
 deploy
 .env
 .env.*

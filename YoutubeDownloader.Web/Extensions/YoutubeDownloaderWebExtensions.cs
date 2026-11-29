@@ -2,8 +2,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using YoutubeDownloader.Infrastructure.Services;
-using MudBlazor;
-using MudBlazor.Services;
 using YoutubeDownloader.Web.Services;
 using YoutubeDownloader.Web.Hubs;
 using YoutubeDownloader.Application.Interfaces;
@@ -14,7 +12,6 @@ using YoutubeDownloader.Infrastructure.Interfaces.Youtube;
 using YoutubeDownloader.Infrastructure.Services.Ffmpeg;
 using YoutubeDownloader.Infrastructure.Services.Workers;
 using YoutubeDownloader.Infrastructure.Services.Youtube;
-using YoutubeDownloader.SharedUI.Interfaces;
 
 namespace YoutubeDownloader.Web.Extensions
 {
@@ -27,7 +24,6 @@ namespace YoutubeDownloader.Web.Extensions
             builder.Services.AddSignalR().AddJsonProtocol(options =>
                 options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
             builder.Services.AddAuthorization();
-            builder.Services.AddSingleton<IAppInfoService, WebAppInfoService>();
             builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
                 .AddCookie(options =>
                 {
@@ -40,16 +36,6 @@ namespace YoutubeDownloader.Web.Extensions
                     options.ExpireTimeSpan = TimeSpan.FromHours(24);
                     options.SlidingExpiration = false;
                 });
-            builder.Services.AddCascadingAuthenticationState();
-            builder.Services.AddMudServices(config =>
-            {
-                config.SnackbarConfiguration.PositionClass = Defaults.Classes.Position.BottomRight;
-
-                config.SnackbarConfiguration.PreventDuplicates = true;
-                config.SnackbarConfiguration.NewestOnTop = true;
-                config.SnackbarConfiguration.ShowCloseIcon = true;
-                config.SnackbarConfiguration.VisibleStateDuration = 2000;
-            });
             return builder;
         }
 

@@ -7,13 +7,8 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="MudBlazor" Version="8.15.0" />
-	</ItemGroup>
-
-	<ItemGroup>
 	  <ProjectReference Include="..\YoutubeDownloader.Application\YoutubeDownloader.Application.csproj" />
 	  <ProjectReference Include="..\YoutubeDownloader.Infrastructure\YoutubeDownloader.Infrastructure.csproj" />
-	  <ProjectReference Include="..\YoutubeDownloader.SharedUI\YoutubeDownloader.SharedUI.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
