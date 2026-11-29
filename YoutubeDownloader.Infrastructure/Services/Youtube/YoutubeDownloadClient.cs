@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using System.Net;
-using System.Web;
 using YoutubeDownloader.Application.Exceptions;
 using YoutubeDownloader.Infrastructure.Helpers;
 using YoutubeDownloader.Infrastructure.Interfaces.Youtube;
@@ -30,7 +29,8 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
             string url,
             CancellationToken cancellationToken)
         {
-            var key = $"video:{GetVideoId(url)}";
+            var id = VideoId.TryParse(url) ?? throw new ArgumentException("Invalid YouTube video URL.", nameof(url));
+            var key = $"video:{id}";
             try
             {
                 return await _cache.GetOrCreateAsync(key, async entry =>
@@ -39,7 +39,7 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
 
                     _logger.LogInformation("Cache MISS (Video) [{url}]", url);
 
-                    return await FetchVideoInternalAsync(url, cancellationToken);
+                    return await FetchVideoInternalAsync(id, cancellationToken);
                 });
             }
             catch
@@ -126,27 +126,6 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
             _logger.LogInformation("Manifest successfully downloaded for video [{videoId}].", videoId);
 
             return manifest;
-        }
-
-        private static string GetVideoId(string url)
-        {
-            if (string.IsNullOrWhiteSpace(url))
-                throw new ArgumentException("URL cannot be null or empty.", nameof(url));
-
-            var uri = new Uri(url);
-
-            if (uri.Host.Contains("youtu.be"))
-            {
-                return uri.AbsolutePath.Trim('/');
-            }
-
-            var query = HttpUtility.ParseQueryString(uri.Query);
-            var videoId = query["v"];
-
-            if (!string.IsNullOrEmpty(videoId))
-                return videoId;
-
-            throw new InvalidOperationException("Invalid YouTube URL format.");
         }
 
         private async Task<YoutubeClient> CreateClientAsync()

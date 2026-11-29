@@ -84,3 +84,14 @@ Issue [#58](https://github.com/tiago-saldanha/YoutubeDownloader/issues/58). O hu
 - O teste WebSocket temporário no Windows confirmou dois cookies independentes, rejeição de conexão sem cookie ou com origem diferente, progresso e estados terminais, ausência de dados internos e recuperação pela API de uma conclusão ocorrida durante a desconexão.
 - O build da solução passou sem avisos ou erros. O Blazor mantém a consulta atual. O consumidor SignalR será conectado à interface React na #59. O proxy deve preservar a origem pública para o hub na fase de deploy.
 - A mesma integração WebSocket passou no Ubuntu WSL. dotnet test concluiu sem casos, pois a solução ainda não possui suíte permanente.
+
+## Fase 7 · Interface React
+
+Issue [#59](https://github.com/tiago-saldanha/YoutubeDownloader/issues/59). O frontend fica em `frontend/` e usa React, TypeScript, Vite, Tailwind CSS, componentes shadcn/ui, Lucide, TanStack Query e o cliente SignalR. A interface em português mostra prévia, formatos e resoluções disponíveis, estimativa das faixas, fila, cancelamento e histórico da sessão.
+
+- O host serve o bundle React na raiz quando o build está presente. O Vite encaminha `/api` e `/hubs` para o host HTTP local durante o desenvolvimento. As instruções estão no README.
+- A API inclui `POST /api/session` para estabelecer a sessão e `POST /api/manifest` para consulta autenticada. O estado final dos jobs inclui o título e o instante de expiração da mídia.
+- O React aplica snapshots por revisão, refaz a consulta ao reconectar e usa consulta periódica se o hub estiver indisponível. Um job concluído oferece o botão Baixar até a expiração. O histórico pode ser recuperado após recarga.
+- TypeScript, Vite, build .NET e publish passaram. O publish incluiu o bundle, e o host publicado serviu HTML e assets. O Vite em desenvolvimento encaminhou consulta, cookie e WebSocket. O build Vite registrou avisos de anotações no cliente SignalR.
+- Um teste temporário no Chrome com servidor de mídia simulado percorreu os fluxos em desktop e viewport móvel, incluindo link inválido, escolha de formato e resolução, estimativa, fila cheia, cancelamento, desconexão, recuperação, download, recarga e expiração. `dotnet test` concluiu sem casos permanentes.
+- A nova API no host publicado consultou um vídeo público no YouTube com sucesso e retornou 23 opções de download.

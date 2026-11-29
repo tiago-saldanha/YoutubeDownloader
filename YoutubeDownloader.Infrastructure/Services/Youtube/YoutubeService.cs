@@ -74,7 +74,7 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
 
                 var download = storage.Publish(workspace, ownerId, plan.Format, $"{video.Title.FormaterName()}.{plan.Format}");
                 progress.Report(1);
-                return download;
+                return download with { Title = video.Title };
             }
             finally
             {
