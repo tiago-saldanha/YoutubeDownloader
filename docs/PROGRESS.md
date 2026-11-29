@@ -42,3 +42,14 @@ Issue [#54](https://github.com/tiago-saldanha/YoutubeDownloader/issues/54). A so
 - O host Web retornou HTTP 200 na home e 404 nas rotas retiradas de configurações e histórico. Um teste temporário pela DI do Web verificou mapeamento de vídeo e áudio e escolha da miniatura. O cliente real recuperou o manifesto de um vídeo público com 32 streams.
 - A publicação framework-dependent para `linux-x64` passou e foi conferida sem o executável Windows. `dotnet test` terminou sem executar testes, pois a solução ainda não tem suíte automatizada.
 - A publicação autocontida para linux-x64 também passou. O host retornou HTTP 200 no Ubuntu WSL com o FFmpeg Linux do repositório e modo de globalização invariante apenas no processo de teste, pois o WSL não tinha ICU.
+
+## Fase 3 · Seleção de faixas e formatos
+
+Issue [#55](https://github.com/tiago-saldanha/YoutubeDownloader/issues/55). A Application calcula as opções e o plano de download a partir dos codecs do manifesto. A interface Blazor oferece apenas os formatos e as resoluções viáveis. A Infrastructure consulta o manifesto novamente ao iniciar o download e rejeita uma opção que tenha desaparecido.
+
+- MP4 usa vídeo H.264 e prefere áudio AAC. Quando recebe Opus ou Vorbis, converte o áudio para AAC e copia o vídeo. WebM e MKV juntam as faixas compatíveis preservando os codecs. A opção MP3 usa apenas uma faixa de áudio e gera MP3.
+- FFmpeg faz a seleção explícita de faixas e a cópia de vídeo. YoutubeExplode 6.6.3 continua fazendo a consulta e o download. A chamada direta ao FFmpeg substitui YoutubeExplode.Converter nesta fase.
+- O build concluiu com zero avisos e erros. `dotnet test` terminou sem casos, pois a solução ainda não tem suíte.
+- Uma verificação de integração temporária cobriu resolução indisponível, mudança no manifesto, classificação e download único de faixa combinada e remoção de temporários após cancelar. Um segundo teste interrompeu um processo real de FFmpeg durante a codificação.
+- `ffprobe` confirmou MP4 H.264/AAC, WebM VP9/Opus, MKV VP9/Opus e MP3 com uma faixa de áudio e sem vídeo. A comparação de quadros decodificados confirmou a preservação do vídeo, e a inspeção do cabeçalho EBML distinguiu MKV de WebM.
+- Os arquivos da verificação foram gerados com entradas sintéticas. O FFmpeg Windows do repositório é de 2016. Para AV1, configure uma versão atual via `Ffmpeg__Path`. A escolha do binário de deploy segue na #60.

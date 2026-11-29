@@ -5,6 +5,6 @@ namespace YoutubeDownloader.Domain.ViewModel
         public string VideoId { get; init; }
         public string Title { get; init; }
         public string ThumbnailUrl { get; init; }
-        public IEnumerable<StreamInfoViewModel> Streams { get; init; } = [];
+        public IReadOnlyList<DownloadOption> Options { get; init; } = [];
     }
 }

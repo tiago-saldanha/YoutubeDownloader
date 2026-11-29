@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
 using YoutubeDownloader.Application.Interfaces;
+using YoutubeDownloader.Domain.ViewModel;
 using YoutubeDownloader.SharedUI.Models;
 
 namespace YoutubeDownloader.SharedUI.Components.Pages
@@ -16,13 +17,23 @@ namespace YoutubeDownloader.SharedUI.Components.Pages
 
         private bool _hasData;
         private string _selectedFormat = "mp4";
-        private string _selectedQuality = "best";
+        private int _selectedHeight;
 
         private int _downloadPercent;
         private int _lastReportedPercent = -1;
         private string _statusMessage = string.Empty;
 
-        private string _estimatedSize = "~-- MB";
+        private IEnumerable<string> AvailableFormats => _viewModel.Options.Select(option => option.Format).Distinct();
+
+        private IReadOnlyList<int> AvailableHeights => _viewModel.Options
+            .Where(option => option.Format == _selectedFormat && option.Height.HasValue)
+            .Select(option => option.Height.GetValueOrDefault())
+            .ToArray();
+
+        private DownloadOption SelectedOption => _viewModel.Options.First(option =>
+            option.Format == _selectedFormat && (_selectedHeight == 0 || option.Height == _selectedHeight));
+
+        private string _estimatedSize = string.Empty;
 
         private async Task Search(string url)
         {
@@ -43,6 +54,9 @@ namespace YoutubeDownloader.SharedUI.Components.Pages
 
                 if (_hasData)
                 {
+                    if (!AvailableFormats.Contains(_selectedFormat))
+                        _selectedFormat = AvailableFormats.First();
+                    _selectedHeight = 0;
                     CalculateEstimatedSize();
                 }
                 else
@@ -84,13 +98,12 @@ namespace YoutubeDownloader.SharedUI.Components.Pages
             if (!_viewModel.HasResults)
                 return;
 
+            var command = _viewModel.GetDownloadCommand(SelectedOption);
             await PrepareDownloadAsync();
             _cancelationTokenSource = new CancellationTokenSource();
 
             try
             {
-                var command = _viewModel.GetDownloadCommand(_selectedFormat, _selectedQuality);
-
                 var download = await YoutubeAppService.DownloadFileAsync(
                     command, GetProgress(), _cancelationTokenSource.Token);
 
@@ -131,21 +144,19 @@ namespace YoutubeDownloader.SharedUI.Components.Pages
             if (!_viewModel.HasResults)
                 return;
 
-            var stream = _viewModel.SelectBestStream(_selectedFormat, _selectedQuality);
-
-            _estimatedSize = $"~{stream.Size:F1} MB";
+            _estimatedSize = $"~{SelectedOption.EstimatedInputSize:F1} MB source";
         }
 
-        private async Task OnFormatChanged(string format)
+        private void OnFormatChanged(string format)
         {
             _selectedFormat = format;
+            _selectedHeight = 0;
             CalculateEstimatedSize();
-            await InvokeAsync(StateHasChanged);
         }
 
-        private void OnQualityChanged(string quality)
+        private void OnQualityChanged(int height)
         {
-            _selectedQuality = quality;
+            _selectedHeight = height;
             CalculateEstimatedSize();
         }
 

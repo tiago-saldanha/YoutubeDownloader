@@ -1,3 +1,5 @@
+#nullable enable
+
 using System.Diagnostics;
 using Microsoft.Extensions.Options;
 using YoutubeDownloader.Infrastructure.Configuration;
@@ -5,70 +7,57 @@ using YoutubeDownloader.Infrastructure.Interfaces.Ffpmeg;
 
 namespace YoutubeDownloader.Infrastructure.Services.Ffmpeg
 {
-    public class FfmpegService : IFfmpegService
+    public class FfmpegService(IOptions<FfmpegOptions> options) : IFfmpegService
     {
-        private readonly string _ffmpegPath;
-
-        public FfmpegService(IOptions<FfmpegOptions> options)
+        public async Task WriteAsync(
+            string audioPath, string? videoPath, string outputPath, bool convertAudio, CancellationToken cancellationToken)
         {
             var path = options.Value.Path;
             if (string.IsNullOrWhiteSpace(path))
-                path = OperatingSystem.IsWindows() ? System.IO.Path.Combine("lib", "ffmpeg.exe") : "/usr/bin/ffmpeg";
+                path = OperatingSystem.IsWindows() ? Path.Combine("lib", "ffmpeg.exe") : "/usr/bin/ffmpeg";
 
-            _ffmpegPath = System.IO.Path.IsPathRooted(path)
-                ? path
-                : System.IO.Path.Combine(AppContext.BaseDirectory, path);
+            var executable = Path.GetFullPath(path, AppContext.BaseDirectory);
+            if (!File.Exists(executable))
+                throw new FileNotFoundException("Configure Ffmpeg:Path or install FFmpeg at the default path.", executable);
 
-            if (!File.Exists(_ffmpegPath))
+            var start = new ProcessStartInfo(executable)
             {
-                throw new FileNotFoundException(
-                    $"FFmpeg not found in '{_ffmpegPath}'. " +
-                    "Configure Ffmpeg:Path or install FFmpeg at the default path.");
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true
+            };
+            string[] arguments = videoPath switch
+            {
+                null => ["-i", audioPath, "-map", "0:a:0", "-c:a", "libmp3lame", "-b:a", "192k"],
+                _ when videoPath == audioPath => ["-i", videoPath, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", "-c:a", convertAudio ? "aac" : "copy"],
+                _ => ["-i", videoPath, "-i", audioPath, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", convertAudio ? "aac" : "copy"]
+            };
+            foreach (var argument in new[] { "-nostdin", "-hide_banner", "-loglevel", "error" }.Concat(arguments).Append(outputPath))
+                start.ArgumentList.Add(argument);
+
+            cancellationToken.ThrowIfCancellationRequested();
+            using var process = Process.Start(start) ?? throw new InvalidOperationException("FFmpeg did not start.");
+            var errorOutput = process.StandardError.ReadToEndAsync();
+            try
+            {
+                await process.WaitForExitAsync(cancellationToken);
             }
-        }
-
-        public string Path => _ffmpegPath;
-
-        public async Task<string> ConvertToMp3(string file)
-        {
-            var output = System.IO.Path.ChangeExtension(file, ".mp3");
-
-            var process = new Process
+            catch (OperationCanceledException)
             {
-                StartInfo = new ProcessStartInfo
+                if (!process.HasExited)
                 {
-                    FileName = _ffmpegPath,
-                    Arguments = $"-i \"{file}\" -preset ultrafast -b:a 192k \"{output}\" -y",
-                    UseShellExecute = false,
-                    CreateNoWindow = true
+                    try { process.Kill(entireProcessTree: true); }
+                    catch (InvalidOperationException) when (process.HasExited) { }
                 }
-            };
 
-            process.Start();
-            await process.WaitForExitAsync();
-            return output;
-        }
+                await process.WaitForExitAsync();
+                await errorOutput;
+                throw;
+            }
 
-        private async Task<string> ConvertToMp4(string file)
-        {
-            var threads = Math.Max(1, Environment.ProcessorCount - 2);
-            var output = System.IO.Path.ChangeExtension(file, ".mp4");
-
-            var process = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = _ffmpegPath,
-                    Arguments = $"-i \"{file}\" -c:v libx264 -preset ultrafast -c:a aac -b:a 128k -threads {threads} -y \"{output}\"",
-                    UseShellExecute = true,
-                    CreateNoWindow = false,
-                }
-            };
-
-            process.Start();
-            await process.WaitForExitAsync();
-
-            return output;
+            var error = await errorOutput;
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException($"FFmpeg failed (exit code {process.ExitCode}): {error.Trim()}");
         }
     }
 }

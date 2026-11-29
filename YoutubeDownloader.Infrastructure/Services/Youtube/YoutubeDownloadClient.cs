@@ -1,12 +1,10 @@
-﻿using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using System.Net;
 using System.Web;
 using YoutubeDownloader.Infrastructure.Helpers;
-using YoutubeDownloader.Infrastructure.Interfaces.Ffpmeg;
 using YoutubeDownloader.Infrastructure.Interfaces.Youtube;
 using YoutubeExplode;
-using YoutubeExplode.Converter;
 using YoutubeExplode.Videos;
 using YoutubeExplode.Videos.Streams;
 
@@ -15,16 +13,13 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
     public class YoutubeDownloadClient : IYoutubeDownloadClient
     {
         private readonly Lazy<Task<YoutubeClient>> _clientLazy;
-        private readonly IFfmpegService _ffmpegService;
         private readonly IMemoryCache _cache;
         private readonly ILogger<YoutubeDownloadClient> _logger;
 
         public YoutubeDownloadClient(
-            IFfmpegService ffmpegService,
             IMemoryCache cache,
             ILogger<YoutubeDownloadClient> logger)
         {
-            _ffmpegService = ffmpegService;
             _cache = cache;
             _logger = logger;
             _clientLazy = new Lazy<Task<YoutubeClient>>(CreateClientAsync);
@@ -55,9 +50,15 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
 
         public async Task<StreamManifest> GetManifestAsync(
             string videoId,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken, bool refresh = false)
         {
             var key = $"manifest:{videoId}";
+            if (refresh)
+            {
+                var manifest = await FetchManifestInternalAsync(videoId, cancellationToken);
+                _cache.Set(key, manifest, TimeSpan.FromMinutes(10));
+                return manifest;
+            }
             try
             {
                 return await _cache.GetOrCreateAsync(key, async entry =>
@@ -76,7 +77,7 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
             }
         }
 
-        public async Task DownloadAudioAsync(
+        public async Task DownloadStreamAsync(
             IStreamInfo streamInfo,
             string filePath,
             IProgress<double> progress,
@@ -84,48 +85,7 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
         {
             var client = await GetClientAsync();
             await client.Videos.Streams.DownloadAsync(streamInfo, filePath, progress, cancellationToken);
-            _logger.LogInformation("Audio download completed successfully. File saved at {FilePath}.", filePath);
-        }
-
-        public async Task DownloadVideoAsync(
-            IStreamInfo audioStreamInfo,
-            IStreamInfo videoStreamInfo,
-            string filePath,
-            IProgress<double> progress,
-            CancellationToken cancellationToken)
-        {
-            try
-            {
-                var client = await GetClientAsync();
-
-                _logger.LogInformation(
-                    "Preparing download for video '{Url}'. Output file: {FilePath}.",
-                    videoStreamInfo.Url,
-                    filePath);
-
-                var streams = new IStreamInfo[] { audioStreamInfo, videoStreamInfo };
-
-                var conversionRequest = new ConversionRequestBuilder(filePath)
-                    .SetFFmpegPath(_ffmpegService.Path)
-                    .SetPreset(ConversionPreset.UltraFast)
-                    .Build();
-
-                await client.Videos.DownloadAsync(streams, conversionRequest, progress, cancellationToken);
-
-                _logger.LogInformation(
-                    "Video download completed successfully. File saved at {FilePath}.",
-                    filePath);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(
-                    ex,
-                    "Error while downloading video from '{Url}'. Output file: {FilePath}.",
-                    videoStreamInfo.Url,
-                    filePath);
-
-                throw;
-            }
+            _logger.LogInformation("Stream download completed successfully. File saved at {FilePath}.", filePath);
         }
 
         private async Task<Video> FetchVideoInternalAsync(

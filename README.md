@@ -4,7 +4,7 @@ YoutubeDownloader retrieves YouTube metadata and processes downloads on the serv
 
 ### Run locally
 
-Install the .NET 10 SDK. On Windows, the build copies FFmpeg from `YoutubeDownloader.Infrastructure/lib`. On Linux, install FFmpeg at `/usr/bin/ffmpeg`. Set `Ffmpeg__Path` to use a different executable.
+Install the .NET 10 SDK. On Windows, the build copies FFmpeg from `YoutubeDownloader.Infrastructure/lib`. On Linux, install FFmpeg at `/usr/bin/ffmpeg`. Set `Ffmpeg__Path` to use a different executable. On Windows, point it to a current FFmpeg build for AV1 because the bundled executable predates that codec.
 
 ```bash
 dotnet build YoutubeDownloader.sln

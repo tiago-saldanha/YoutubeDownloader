@@ -1,26 +1,19 @@
-﻿<MudPaper Class="pa-4 mb-2">
+<MudPaper Class="pa-4 mb-2">
     <MudText Typo="Typo.subtitle1" Class="mb-2">Format</MudText>
-
     <MudToggleGroup T="string"
                     Value="SelectedFormat"
-                    ValueChanged="HandleInternalChange"
+                    ValueChanged="OnFormatChanged"
                     SelectionMode="SelectionMode.SingleSelection"
                     CheckMark="true">
-        <MudToggleItem Value="@_mp4">🎬 MP4</MudToggleItem>
-        <MudToggleItem Value="@_webm">🎬 WEBM</MudToggleItem>
-        <MudToggleItem Value="@_mp3">🎵 MP3</MudToggleItem>
+        @foreach (var format in AvailableFormats)
+        {
+            <MudToggleItem Value="@format">@(format == "mp3" ? "Audio only (MP3)" : format.ToUpperInvariant())</MudToggleItem>
+        }
     </MudToggleGroup>
 </MudPaper>
 
 @code {
+    [Parameter] public IEnumerable<string> AvailableFormats { get; set; } = [];
     [Parameter] public string SelectedFormat { get; set; } = string.Empty;
     [Parameter] public EventCallback<string> OnFormatChanged { get; set; }
-    private readonly string _webm = "webm";
-    private readonly string _mp4 = "mp4";
-    private readonly string _mp3 = "mp3";
-
-    private async Task HandleInternalChange(string value)
-    {
-        await OnFormatChanged.InvokeAsync(value);
-    }
 }

@@ -23,8 +23,8 @@ namespace YoutubeDownloader.Application.Services
             CancellationToken cancellationToken)
         {
             logger.LogInformation(
-                "Starting video download for [{Title}] (ID: {VideoId}).",
-                command.Title,
+                "Starting {Format} download for video [{VideoId}].",
+                command.Format,
                 command.VideoId);
             return await youtubeService.DownloadFileAsync(command, progress, cancellationToken);
         }

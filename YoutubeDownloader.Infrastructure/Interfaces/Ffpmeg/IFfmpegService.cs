@@ -1,8 +1,10 @@
-﻿namespace YoutubeDownloader.Infrastructure.Interfaces.Ffpmeg
+#nullable enable
+
+namespace YoutubeDownloader.Infrastructure.Interfaces.Ffpmeg
 {
     public interface IFfmpegService
     {
-        string Path { get; }
-        Task<string> ConvertToMp3(string filePath);
+        Task WriteAsync(
+            string audioPath, string? videoPath, string outputPath, bool convertAudio, CancellationToken cancellationToken);
     }
 }
