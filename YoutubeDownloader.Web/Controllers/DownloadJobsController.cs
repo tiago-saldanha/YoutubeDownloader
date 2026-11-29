@@ -18,13 +18,13 @@ namespace YoutubeDownloader.Web.Controllers
 
             return queue.Enqueue(ownerId, command, out var job) switch
             {
-                DownloadJobQueue.Admission.Accepted => AcceptedAtAction(nameof(Get), new { id = job!.Id }, job),
-                DownloadJobQueue.Admission.Invalid => BadRequest(new ProblemDetails
+                DownloadJobAdmission.Accepted => AcceptedAtAction(nameof(Get), new { id = job!.Id }, job),
+                DownloadJobAdmission.Invalid => BadRequest(new ProblemDetails
                 {
                     Status = StatusCodes.Status400BadRequest,
                     Title = "Choose a valid video, format and resolution."
                 }),
-                DownloadJobQueue.Admission.SessionLimit => Busy(StatusCodes.Status429TooManyRequests, "This session has too many active jobs."),
+                DownloadJobAdmission.SessionLimit => Busy(StatusCodes.Status429TooManyRequests, "This session has too many active jobs."),
                 _ => Busy(StatusCodes.Status503ServiceUnavailable, "The download queue is full.")
             };
         }

@@ -6,7 +6,7 @@ namespace YoutubeDownloader.Application.Services
 {
     public static class StreamSelection
     {
-        public static IEnumerable<Plan> GetPlans(IReadOnlyList<StreamInfoViewModel> streams)
+        public static IEnumerable<StreamDownloadPlan> GetPlans(IReadOnlyList<StreamInfoViewModel> streams)
         {
             foreach (var format in new[] { "mp4", "webm", "mkv" })
             {
@@ -25,7 +25,7 @@ namespace YoutubeDownloader.Application.Services
                                 orderby VideoRank(format, video.VideoCodec) descending,
                                         audioRank descending,
                                         video.Framerate descending, video.Size descending, audio.Size descending
-                                select new Plan(format, video, audio, format == "mp4" && audioRank == 1))
+                                select new StreamDownloadPlan(format, video, audio, format == "mp4" && audioRank == 1))
                         .FirstOrDefault();
 
                     if (plan is not null)
@@ -35,7 +35,7 @@ namespace YoutubeDownloader.Application.Services
 
             var audioOnly = streams.Where(stream => stream.VideoCodec is null && stream.AudioCodec is not null)
                 .OrderByDescending(stream => stream.Size)
-                .Select(stream => new Plan("mp3", null, stream, false))
+                .Select(stream => new StreamDownloadPlan("mp3", null, stream, false))
                 .FirstOrDefault();
             if (audioOnly is not null)
                 yield return audioOnly;
@@ -69,14 +69,6 @@ namespace YoutubeDownloader.Application.Services
                 ("mkv", _) when normalized.StartsWith("mp4a.", StringComparison.Ordinal) => 1,
                 _ => 0
             };
-        }
-
-        public sealed record Plan(string Format, StreamInfoViewModel? Video, StreamInfoViewModel Audio, bool ConvertAudio)
-        {
-            public DownloadOption Option => new(
-                Format,
-                Video?.Height,
-                Audio.Size + (Video is { } video && video.Index != Audio.Index ? video.Size : 0));
         }
     }
 }

@@ -1,8 +1,8 @@
 FROM node:24.19.0-bookworm-slim AS frontend
-WORKDIR /src/frontend
-COPY frontend/package.json frontend/package-lock.json ./
+WORKDIR /src/YoutubeDownloader.Frontend
+COPY YoutubeDownloader.Frontend/package.json YoutubeDownloader.Frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY frontend/ ./
+COPY YoutubeDownloader.Frontend/ ./
 RUN npm run build
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0.404-noble AS build

@@ -41,7 +41,5 @@ namespace YoutubeDownloader.Web.Controllers
 
         private IActionResult InvalidVideoUrl()
             => Problem(statusCode: StatusCodes.Status400BadRequest, title: "Enter a valid YouTube video URL.");
-
-        public sealed record ManifestRequest(string Url);
     }
 }

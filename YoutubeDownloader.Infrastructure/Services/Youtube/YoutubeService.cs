@@ -60,11 +60,11 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
                 var audioShare = hasSeparateVideo ? 0.45 : 0.9;
 
                 await client.DownloadStreamAsync(audio, audioPath,
-                    new DownloadProgress(progress, 0, audioShare), cancellationToken);
+                    new StreamDownloadProgress(progress, 0, audioShare), cancellationToken);
                 if (videoStream is not null)
                 {
                     await client.DownloadStreamAsync(videoStream, videoPath!,
-                        new DownloadProgress(progress, audioShare, 0.9 - audioShare), cancellationToken);
+                        new StreamDownloadProgress(progress, audioShare, 0.9 - audioShare), cancellationToken);
                 }
 
                 progress.Report(0.9);
@@ -82,7 +82,7 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
             }
         }
 
-        private static IEnumerable<StreamSelection.Plan> GetPlans(IReadOnlyList<IStreamInfo> streams)
+        private static IEnumerable<StreamDownloadPlan> GetPlans(IReadOnlyList<IStreamInfo> streams)
             => StreamSelection.GetPlans(streams.Select((stream, index) =>
             {
                 var audio = stream as IAudioStreamInfo;
@@ -90,10 +90,5 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
                 return new StreamInfoViewModel(index, stream.Size.MegaBytes, audio?.AudioCodec,
                     video?.VideoCodec, video?.VideoResolution.Height ?? 0, video?.VideoQuality.Framerate ?? 0);
             }).ToArray());
-
-        private sealed class DownloadProgress(IProgress<double> progress, double offset, double scale) : IProgress<double>
-        {
-            public void Report(double value) => progress.Report(offset + Math.Clamp(value, 0, 1) * scale);
-        }
     }
 }

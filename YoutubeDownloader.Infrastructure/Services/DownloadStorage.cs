@@ -11,9 +11,9 @@ namespace YoutubeDownloader.Infrastructure.Services
     {
         private static readonly TimeSpan Retention = TimeSpan.FromMinutes(15);
         private readonly Lock _gate = new();
-        private readonly Dictionary<Guid, Entry> _entries = [];
+        private readonly Dictionary<Guid, DownloadStorageEntry> _entries = [];
 
-        public Workspace CreateWorkspace(long inputBytes)
+        public DownloadWorkspace CreateWorkspace(long inputBytes)
         {
             lock (_gate)
             {
@@ -31,14 +31,14 @@ namespace YoutubeDownloader.Infrastructure.Services
 
                 var id = Guid.NewGuid();
                 var workPath = Path.Combine(GetDirectory(id), "work");
-                var workspace = new Workspace(id, workPath, options.MaxJobBytes - inputBytes);
+                var workspace = new DownloadWorkspace(id, workPath, options.MaxJobBytes - inputBytes);
                 Directory.CreateDirectory(workPath);
-                _entries.Add(id, new Entry(workspace, options.MaxJobBytes));
+                _entries.Add(id, new DownloadStorageEntry(workspace, options.MaxJobBytes));
                 return workspace;
             }
         }
 
-        public DownloadFileViewModel Publish(Workspace workspace, Guid ownerId, string format, string fileName)
+        public DownloadFileViewModel Publish(DownloadWorkspace workspace, Guid ownerId, string format, string fileName)
         {
             lock (_gate)
             {
@@ -65,7 +65,7 @@ namespace YoutubeDownloader.Infrastructure.Services
             }
         }
 
-        public void Finish(Workspace workspace)
+        public void Finish(DownloadWorkspace workspace)
         {
             lock (_gate)
             {
@@ -87,7 +87,7 @@ namespace YoutubeDownloader.Infrastructure.Services
             }
         }
 
-        public ReadLease? TryOpen(Guid id, Guid ownerId)
+        public DownloadReadLease? TryOpen(Guid id, Guid ownerId)
         {
             lock (_gate)
             {
@@ -100,7 +100,7 @@ namespace YoutubeDownloader.Infrastructure.Services
                     var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
                         bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
                     entry.Readers++;
-                    return new ReadLease(stream, entry.FileName!, () => Release(entry));
+                    return new DownloadReadLease(stream, entry.FileName!, () => Release(entry));
                 }
                 catch (FileNotFoundException)
                 {
@@ -137,13 +137,13 @@ namespace YoutubeDownloader.Infrastructure.Services
             }
         }
 
-        private void Release(Entry entry)
+        private void Release(DownloadStorageEntry entry)
         {
             lock (_gate)
                 entry.Readers--;
         }
 
-        private void CleanEntry(Guid id, Entry entry)
+        private void CleanEntry(Guid id, DownloadStorageEntry entry)
         {
             if (!entry.Finished)
                 return;
@@ -180,39 +180,6 @@ namespace YoutubeDownloader.Infrastructure.Services
                 logger.LogWarning(ex, "Could not clean download directory {Directory}. Will retry.", path);
                 return false;
             }
-        }
-
-        public sealed record Workspace(Guid Id, string Path, long OutputLimit);
-
-        public sealed class ReadLease(FileStream stream, string fileName, Action release) : IDisposable
-        {
-            private Action? _release = release;
-            public FileStream Stream { get; } = stream;
-            public string FileName { get; } = fileName;
-
-            public void Dispose()
-            {
-                var onRelease = Interlocked.Exchange(ref _release, null);
-                if (onRelease is null)
-                    return;
-
-                try { Stream.Dispose(); }
-                finally { onRelease(); }
-            }
-        }
-
-        private sealed class Entry(Workspace workspace, long reservedBytes)
-        {
-            public Workspace Workspace { get; } = workspace;
-            public Guid OwnerId { get; set; }
-            public string? FilePath { get; set; }
-            public string? FileName { get; set; }
-            public DateTimeOffset ExpiresAt { get; set; }
-            public bool Finished { get; set; }
-            public long ReservedBytes { get; set; } = reservedBytes;
-            public long FileBytes { get; set; }
-            public bool WorkRemoved { get; set; }
-            public int Readers { get; set; }
         }
     }
 }
