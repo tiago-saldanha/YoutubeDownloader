@@ -1,5 +1,3 @@
-#nullable enable
-
 using System.Threading.Channels;
 using YoutubeDownloader.Domain.Commands;
 using YoutubeDownloader.Domain.ViewModel;
@@ -61,9 +59,12 @@ namespace YoutubeDownloader.Application.Services
             lock (_gate)
             {
                 var now = clock.GetUtcNow();
-                return _jobs.Values.Where(job => job.OwnerId == ownerId && !IsExpired(job, now))
-                    .OrderByDescending(job => job.CreatedAt)
-                    .Select(ToSnapshot).ToArray();
+                return
+                [
+                    .. _jobs.Values.Where(job => job.OwnerId == ownerId && !IsExpired(job, now))
+                        .OrderByDescending(job => job.CreatedAt)
+                        .Select(ToSnapshot)
+                ];
             }
         }
 
@@ -159,7 +160,7 @@ namespace YoutubeDownloader.Application.Services
             await _changesReady.Reader.ReadAsync(cancellationToken);
             lock (_gate)
             {
-                var batch = _changes.Values.ToArray();
+                DownloadJobChange[] batch = [.. _changes.Values];
                 _changes.Clear();
                 return batch;
             }

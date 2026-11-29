@@ -1,5 +1,3 @@
-#nullable enable
-
 using YoutubeDownloader.Domain.ViewModel;
 
 namespace YoutubeDownloader.Application.Services
@@ -9,6 +7,9 @@ namespace YoutubeDownloader.Application.Services
         public DownloadOption Option => new(
             Format,
             Video?.Height,
-            Audio.Size + (Video is { } video && video.Index != Audio.Index ? video.Size : 0));
+            Audio.Size + (Video is { } video && video.Index != Audio.Index ? video.Size : 0))
+        {
+            QualityLabel = Video?.QualityLabel
+        };
     }
 }

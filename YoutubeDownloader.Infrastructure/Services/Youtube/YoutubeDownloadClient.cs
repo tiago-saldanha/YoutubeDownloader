@@ -40,11 +40,11 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
                     _logger.LogInformation("Cache MISS (Video) [{url}]", url);
 
                     return await FetchVideoInternalAsync(id, cancellationToken);
-                });
+                }) ?? throw new InvalidOperationException("YouTube video metadata was unavailable.");
             }
             catch
             {
-                _cache.Remove(url);
+                _cache.Remove(key);
                 throw;
             }
         }
@@ -69,11 +69,11 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
                     _logger.LogInformation("Cache MISS for video [{videoId}]. Fetching manifest...", videoId);
 
                     return await FetchManifestInternalAsync(videoId, cancellationToken);
-                });
+                }) ?? throw new InvalidOperationException("YouTube stream manifest was unavailable.");
             }
             catch
             {
-                _cache.Remove(videoId);
+                _cache.Remove(key);
                 throw;
             }
         }

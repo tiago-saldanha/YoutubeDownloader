@@ -68,7 +68,7 @@ export function VideoOptions({ video, option, onOption, onDownload, busy, notice
                     onClick={() => onOption(entry)}
                     className={pill(option.height === entry.height)}
                   >
-                    {entry.height}p
+                    {entry.qualityLabel ?? `${entry.height}p`}
                   </button>
                 ))}
               </div>

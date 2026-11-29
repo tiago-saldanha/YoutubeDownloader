@@ -1,5 +1,3 @@
-#nullable enable
-
 namespace YoutubeDownloader.Infrastructure.Services
 {
     public sealed class DownloadReadLease(FileStream stream, string fileName, Action release) : IDisposable

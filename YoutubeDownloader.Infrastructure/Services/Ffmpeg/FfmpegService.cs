@@ -1,5 +1,3 @@
-#nullable enable
-
 using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.Options;
@@ -10,14 +8,20 @@ namespace YoutubeDownloader.Infrastructure.Services.Ffmpeg
 {
     public class FfmpegService(IOptions<FfmpegOptions> options) : IFfmpegService
     {
+        private static readonly string BundledWindowsPath =
+            Path.GetFullPath(Path.Combine("lib", "ffmpeg.exe"), AppContext.BaseDirectory);
+
+        public bool SupportsAv1 => !OperatingSystem.IsWindows() ||
+            !string.Equals(Executable, BundledWindowsPath, StringComparison.OrdinalIgnoreCase);
+
+        private string Executable => string.IsNullOrWhiteSpace(options.Value.Path)
+            ? OperatingSystem.IsWindows() ? BundledWindowsPath : "/usr/bin/ffmpeg"
+            : Path.GetFullPath(options.Value.Path, AppContext.BaseDirectory);
+
         public async Task WriteAsync(
             string audioPath, string? videoPath, string outputPath, bool convertAudio, long outputLimit, CancellationToken cancellationToken)
         {
-            var path = options.Value.Path;
-            if (string.IsNullOrWhiteSpace(path))
-                path = OperatingSystem.IsWindows() ? Path.Combine("lib", "ffmpeg.exe") : "/usr/bin/ffmpeg";
-
-            var executable = Path.GetFullPath(path, AppContext.BaseDirectory);
+            var executable = Executable;
             if (!File.Exists(executable))
                 throw new FileNotFoundException("Configure Ffmpeg:Path or install FFmpeg at the default path.", executable);
 

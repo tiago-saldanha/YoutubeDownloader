@@ -1,5 +1,3 @@
-#nullable enable
-
 using Microsoft.Extensions.Logging;
 using YoutubeDownloader.Application.Exceptions;
 using YoutubeDownloader.Infrastructure.Configuration;
