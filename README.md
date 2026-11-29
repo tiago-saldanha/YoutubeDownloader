@@ -39,7 +39,6 @@ The `media` volume holds temporary files and completed downloads. Job state live
 - `Infrastructure` implements YouTube access, FFmpeg processing, caching and file handling.
 - `Web` hosts ASP.NET Core and serves files through its download controller.
 - `frontend` contains the React UI.
-- `SharedUI` provides the legacy Blazor fallback when the React build is absent.
 
 See [migration progress](docs/PROGRESS.md) for the staged transition to the new Web interface.
 ### 📄 License 

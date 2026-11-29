@@ -10,14 +10,12 @@ WORKDIR /src
 COPY YoutubeDownloader.Domain/YoutubeDownloader.Domain.csproj YoutubeDownloader.Domain/
 COPY YoutubeDownloader.Application/YoutubeDownloader.Application.csproj YoutubeDownloader.Application/
 COPY YoutubeDownloader.Infrastructure/YoutubeDownloader.Infrastructure.csproj YoutubeDownloader.Infrastructure/
-COPY YoutubeDownloader.SharedUI/YoutubeDownloader.SharedUI.csproj YoutubeDownloader.SharedUI/
 COPY YoutubeDownloader.Web/YoutubeDownloader.Web.csproj YoutubeDownloader.Web/
 RUN dotnet restore YoutubeDownloader.Web/YoutubeDownloader.Web.csproj
 
 COPY YoutubeDownloader.Domain/ YoutubeDownloader.Domain/
 COPY YoutubeDownloader.Application/ YoutubeDownloader.Application/
 COPY YoutubeDownloader.Infrastructure/ YoutubeDownloader.Infrastructure/
-COPY YoutubeDownloader.SharedUI/ YoutubeDownloader.SharedUI/
 COPY YoutubeDownloader.Web/ YoutubeDownloader.Web/
 COPY --from=frontend /src/YoutubeDownloader.Web/wwwroot/client/ YoutubeDownloader.Web/wwwroot/client/
 RUN dotnet publish YoutubeDownloader.Web/YoutubeDownloader.Web.csproj -c Release --no-restore -p:UseAppHost=false -o /out

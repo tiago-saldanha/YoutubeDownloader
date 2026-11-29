@@ -103,3 +103,20 @@ Issue [#60](https://github.com/tiago-saldanha/YoutubeDownloader/issues/60). O Do
 - O build .NET no Windows passou sem avisos ou erros. O Docker compilou o React e publicou o backend em Linux. O Compose iniciou os serviços e o Nginx passou no teste de configuração, no redirecionamento HTTP, no HTTPS, na entrega de assets e no upgrade WebSocket autenticado. Também confirmou a rejeição de origem diferente.
 - O FFmpeg 6.1.1 do contêiner gerou MP4 e MP3 com mídia sintética. O reinício de Web limpou um diretório órfão e preservou o cookie por meio do volume de chaves. O teste nativo Ubuntu WSL confirmou a recusa por margem insuficiente de disco e o encerramento de um processo FFmpeg ao cancelar.
 - O host de teste usou portas altas e um mapeamento local para `web`, pois o Docker temporário no WSL foi iniciado sem iptables. O Compose padrão publica 80/443 e usa o DNS da rede Docker. A implantação requer o hostname e os certificados informados no README.
+
+## Fase 9 · Produto exclusivamente Web
+
+Issue [#61](https://github.com/tiago-saldanha/YoutubeDownloader/issues/61). A solução final contém Domain, Application, Infrastructure e Web em .NET 10. React é a única interface. Foram removidos SharedUI, MudBlazor, os componentes Razor e os binários Linux, manuais e modelos FFmpeg redundantes. O executável Windows de desenvolvimento segue em Infrastructure. Docker usa FFmpeg do snapshot do Ubuntu.
+
+### Paridade verificada
+
+| Fluxo | Resultado |
+| --- | --- |
+| Busca e prévia | A API consulta título, miniatura e opções do manifesto. O React mostra apenas combinações viáveis. A consulta real ao YouTube da fase 7 retornou 23 opções para o vídeo usado no teste. |
+| Seleção e mídia | MP4, WebM e MKV usam faixas compatíveis e preservam o vídeo por cópia. MP3 entrega somente áudio. A escolha de pasta e a abertura nativa dão lugar ao download do navegador. |
+| Acompanhamento | Jobs por sessão, progresso SignalR, cancelamento e recuperação via HTTP após reconexão. O histórico em memória expira em 24 horas e é descartado no reinício da instância. |
+| Entrega | O navegador recupera o arquivo pelo endpoint privado, com 15 minutos de retenção e retomada por HTTP Range. A interface expõe o botão de download enquanto o arquivo está disponível. |
+
+- A verificação em uma cópia limpa no Windows rodou npm ci, build React, restore, build e publish .NET. Confirmou o FFmpeg no build de desenvolvimento, o React na raiz do host publicado e 404 na rota legada Blazor. O publish ficou sem SharedUI, MudBlazor e FFmpeg Windows.
+- A imagem Linux final foi reconstruída e testada com Nginx, TLS, sessão e upgrade WebSocket. O teste com mídia sintética e FFmpeg no contêiner verificou MP4 H.264/AAC, MP3, retomada HTTP Range, dois jobs simultâneos, rejeição por orçamento de disco e cancelamento sem processo FFmpeg órfão. O reinício limpou órfãos e manteve a chave de sessão.
+- O build .NET ficou sem avisos ou erros. O build Vite manteve os avisos do cliente SignalR. A solução não tem suíte permanente e as verificações de fluxo usaram fixtures temporárias.
