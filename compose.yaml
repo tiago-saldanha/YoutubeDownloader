@@ -1,0 +1,50 @@
+services:
+  web:
+    build: .
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 35s
+    environment:
+      AllowedHosts: ${YTD_HOSTNAME:-localhost}
+      ReverseProxy__Address: ${YTD_PROXY_IP:-172.29.48.2}
+    volumes:
+      - media:/data/downloads
+      - keys:/data/keys
+    networks:
+      app:
+        ipv4_address: ${YTD_WEB_IP:-172.29.48.3}
+
+  nginx:
+    image: nginx:1.30.8-alpine
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+        restart: true
+    environment:
+      YTD_HOSTNAME: ${YTD_HOSTNAME:-localhost}
+      NGINX_ENVSUBST_FILTER: '^YTD_HOSTNAME$'
+    ports:
+      - "${YTD_BIND_IP:-0.0.0.0}:80:80"
+      - "${YTD_BIND_IP:-0.0.0.0}:443:443"
+    volumes:
+      - ./deploy/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - type: bind
+        source: ${YTD_TLS_DIR:-./deploy/tls}
+        target: /etc/nginx/tls
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      app:
+        ipv4_address: ${YTD_PROXY_IP:-172.29.48.2}
+
+volumes:
+  media:
+  keys:
+
+networks:
+  app:
+    ipam:
+      config:
+        - subnet: ${YTD_PROXY_SUBNET:-172.29.48.0/24}

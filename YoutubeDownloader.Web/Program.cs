@@ -1,3 +1,6 @@
+using System.Net;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using MudBlazor.Services;
 using YoutubeDownloader.Web.Components;
 using YoutubeDownloader.Web.Extensions;
@@ -17,20 +20,50 @@ builder
     .ConfigureInfrastructure();
 
 builder.Services.AddMudServices();
+builder.Services.AddProblemDetails();
+
+var reverseProxy = builder.Configuration["ReverseProxy:Address"];
+if (!string.IsNullOrWhiteSpace(reverseProxy))
+{
+    if (!IPAddress.TryParse(reverseProxy, out var address))
+        throw new InvalidOperationException("ReverseProxy:Address must be an IP address.");
+
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+        options.KnownProxies.Add(address);
+    });
+}
+
+var keyDirectory = builder.Configuration["DataProtection:KeyDirectory"];
+if (!string.IsNullOrWhiteSpace(keyDirectory))
+{
+    var path = Path.GetFullPath(keyDirectory, builder.Environment.ContentRootPath);
+    builder.Services.AddDataProtection()
+        .SetApplicationName("YoutubeDownloader")
+        .PersistKeysToFileSystem(Directory.CreateDirectory(path));
+}
 
 var app = builder.Build();
 
+if (!string.IsNullOrWhiteSpace(reverseProxy))
+    app.UseForwardedHeaders();
+
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+    app.UseExceptionHandler();
     app.UseHsts();
 }
 
 app.MapControllers();
+app.MapGet("/healthz", () => Results.NoContent());
 app.MapPost("/api/session", (HttpRequest request) => request.HasJsonContentType()
     ? Results.NoContent()
     : Results.StatusCode(StatusCodes.Status415UnsupportedMediaType));
-app.UseHttpsRedirection();
+if (string.IsNullOrWhiteSpace(reverseProxy))
+    app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<AnonymousSessionMiddleware>();
