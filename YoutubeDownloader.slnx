@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+  </Folder>
+  <Project Path="YoutubeDownloader.Application/YoutubeDownloader.Application.csproj" />
+  <Project Path="YoutubeDownloader.Domain/YoutubeDownloader.Domain.csproj" />
+  <Project Path="YoutubeDownloader.Infrastructure/YoutubeDownloader.Infrastructure.csproj" />
+  <Project Path="YoutubeDownloader.Web/YoutubeDownloader.Web.csproj" />
+</Solution>

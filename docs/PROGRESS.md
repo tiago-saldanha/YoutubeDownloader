@@ -87,7 +87,7 @@ Issue [#58](https://github.com/tiago-saldanha/YoutubeDownloader/issues/58). O hu
 
 ## Fase 7 · Interface React
 
-Issue [#59](https://github.com/tiago-saldanha/YoutubeDownloader/issues/59). O frontend fica em `frontend/` e usa React, TypeScript, Vite, Tailwind CSS, componentes shadcn/ui, Lucide, TanStack Query e o cliente SignalR. A interface em português mostra prévia, formatos e resoluções disponíveis, estimativa das faixas, fila, cancelamento e histórico da sessão.
+Issue [#59](https://github.com/tiago-saldanha/YoutubeDownloader/issues/59). O frontend fica em `YoutubeDownloader.Frontend/` e usa React, TypeScript, Vite, Tailwind CSS, componentes shadcn/ui, Lucide, TanStack Query e o cliente SignalR. A interface em português mostra prévia, formatos e resoluções disponíveis, estimativa das faixas, fila, cancelamento e histórico da sessão.
 
 - O host serve o bundle React na raiz quando o build está presente. O Vite encaminha `/api` e `/hubs` para o host HTTP local durante o desenvolvimento. As instruções estão no README.
 - A API inclui `POST /api/session` para estabelecer a sessão e `POST /api/manifest` para consulta autenticada. O estado final dos jobs inclui o título e o instante de expiração da mídia.

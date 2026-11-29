@@ -20,7 +20,7 @@ namespace YoutubeDownloader.Web.Services
         {
             while (!stoppingToken.IsCancellationRequested)
             {
-                DownloadJobQueue.Job job;
+                DownloadJob job;
                 try { job = await queue.TakeAsync(stoppingToken); }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
 
@@ -28,7 +28,7 @@ namespace YoutubeDownloader.Web.Services
             }
         }
 
-        private async Task RunAsync(DownloadJobQueue.Job job, CancellationToken stoppingToken)
+        private async Task RunAsync(DownloadJob job, CancellationToken stoppingToken)
         {
             using var cancellation = job.Cancellation!;
             using var execution = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token, stoppingToken);
@@ -40,7 +40,7 @@ namespace YoutubeDownloader.Web.Services
                 await using var scope = scopes.CreateAsyncScope();
                 var youtube = scope.ServiceProvider.GetRequiredService<IYoutubeAppService>();
                 result = await youtube.DownloadFileAsync(job.Command, job.OwnerId,
-                    new JobProgress(queue, job), execution.Token);
+                    new DownloadJobProgress(queue, job), execution.Token);
                 execution.Token.ThrowIfCancellationRequested();
             }
             catch (OperationCanceledException) when (execution.IsCancellationRequested)
@@ -63,11 +63,6 @@ namespace YoutubeDownloader.Web.Services
 
             try { await completion.CancellationCallbacks; }
             catch (Exception ex) { logger.LogWarning(ex, "Cancellation callback failed for job {JobId}.", job.Id); }
-        }
-
-        private sealed class JobProgress(DownloadJobQueue queue, DownloadJobQueue.Job job) : IProgress<double>
-        {
-            public void Report(double value) => queue.Report(job, value);
         }
     }
 }
