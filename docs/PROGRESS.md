@@ -95,3 +95,11 @@ Issue [#59](https://github.com/tiago-saldanha/YoutubeDownloader/issues/59). O fr
 - TypeScript, Vite, build .NET e publish passaram. O publish incluiu o bundle, e o host publicado serviu HTML e assets. O Vite em desenvolvimento encaminhou consulta, cookie e WebSocket. O build Vite registrou avisos de anotações no cliente SignalR.
 - Um teste temporário no Chrome com servidor de mídia simulado percorreu os fluxos em desktop e viewport móvel, incluindo link inválido, escolha de formato e resolução, estimativa, fila cheia, cancelamento, desconexão, recuperação, download, recarga e expiração. `dotnet test` concluiu sem casos permanentes.
 - A nova API no host publicado consultou um vídeo público no YouTube com sucesso e retornou 23 opções de download.
+
+## Fase 8 · Docker Linux e Nginx
+
+Issue [#60](https://github.com/tiago-saldanha/YoutubeDownloader/issues/60). O Dockerfile compila React e .NET 10 em etapas separadas e publica uma imagem Linux sem privilégios de root. FFmpeg e ffprobe vêm do snapshot de Ubuntu Noble de 26/11/2026. O Compose monta volumes de mídia e chaves e mantém o Web na rede privada. O Nginx termina TLS, redireciona HTTP e encaminha API, arquivos e WebSockets, preservando a origem pública. O ASP.NET Core aceita os cabeçalhos encaminhados apenas do IP configurado para o proxy.
+
+- O build .NET no Windows passou sem avisos ou erros. O Docker compilou o React e publicou o backend em Linux. O Compose iniciou os serviços e o Nginx passou no teste de configuração, no redirecionamento HTTP, no HTTPS, na entrega de assets e no upgrade WebSocket autenticado. Também confirmou a rejeição de origem diferente.
+- O FFmpeg 6.1.1 do contêiner gerou MP4 e MP3 com mídia sintética. O reinício de Web limpou um diretório órfão e preservou o cookie por meio do volume de chaves. O teste nativo Ubuntu WSL confirmou a recusa por margem insuficiente de disco e o encerramento de um processo FFmpeg ao cancelar.
+- O host de teste usou portas altas e um mapeamento local para `web`, pois o Docker temporário no WSL foi iniciado sem iptables. O Compose padrão publica 80/443 e usa o DNS da rede Docker. A implantação requer o hostname e os certificados informados no README.

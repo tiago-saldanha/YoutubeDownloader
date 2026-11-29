@@ -14,6 +14,24 @@ dotnet run --project YoutubeDownloader.Web --launch-profile http
 
 The built frontend is served at the Web host's root. For live reload, run the Web host with the `http` profile and start `npm --prefix frontend run dev` in a second terminal. The Vite proxy defaults to `http://localhost:5167`. Set `YTD_API_ORIGIN` to use a different local backend.
 
+### Deploy with Docker Compose
+
+Set `YTD_HOSTNAME` to the public hostname and `YTD_TLS_DIR` to a directory containing readable `fullchain.pem` and `privkey.pem` files for that name. The defaults are `localhost` and `./deploy/tls`. Put deployment values in an untracked `.env` file at the repository root.
+
+```dotenv
+YTD_HOSTNAME=downloads.example.com
+YTD_TLS_DIR=/srv/youtubedownloader/tls
+```
+
+```bash
+docker compose up --build -d
+docker compose ps
+```
+
+Nginx exposes ports 80 and 443 and redirects HTTP to HTTPS. The Web container listens on the private Compose network and accepts forwarded headers from the proxy address. Set `YTD_PROXY_SUBNET`, `YTD_PROXY_IP` and `YTD_WEB_IP` together if the defaults overlap an existing network. Set `YTD_BIND_IP=127.0.0.1` to restrict published ports to loopback.
+
+The `media` volume holds temporary files and completed downloads. Job state lives in the Web process and a restart cleans up orphaned media. The `keys` volume preserves the protected session cookie across container replacement. Both volumes are retained by `docker compose down`. FFmpeg and its dependencies come from the Ubuntu snapshot specified in the Dockerfile. Update the .NET and Node tags, Nginx tag and snapshot as part of dependency maintenance.
+
 ### Project structure
 
 - `Domain` defines media data and commands.

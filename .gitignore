@@ -366,3 +366,5 @@ FodyWeavers.xsd
 /output
 /YoutubeDownloader.Web/App_Data/
 /YoutubeDownloader.Web/wwwroot/client/
+/deploy/tls/
+/.env
