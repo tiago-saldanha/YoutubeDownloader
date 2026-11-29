@@ -1,5 +1,3 @@
-#nullable enable
-
 namespace YoutubeDownloader.Infrastructure.Services
 {
     internal sealed class DownloadStorageEntry(DownloadWorkspace workspace, long reservedBytes)

@@ -368,3 +368,4 @@ FodyWeavers.xsd
 /YoutubeDownloader.Web/wwwroot/client/
 /deploy/tls/
 /.env
+.vscode

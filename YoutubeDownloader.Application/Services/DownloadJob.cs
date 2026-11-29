@@ -1,5 +1,3 @@
-#nullable enable
-
 using YoutubeDownloader.Domain.Commands;
 using YoutubeDownloader.Domain.ViewModel;
 

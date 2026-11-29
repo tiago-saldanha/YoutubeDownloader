@@ -6,6 +6,8 @@ YoutubeDownloader retrieves YouTube metadata and processes downloads on the serv
 
 Install the .NET 10 SDK and Node.js 22.12 or later. On Windows, the build copies FFmpeg from `YoutubeDownloader.Infrastructure/lib`. On Linux, install FFmpeg at `/usr/bin/ffmpeg`. Set `Ffmpeg__Path` to use a different executable. On Windows, point it to a current FFmpeg build for AV1 because the bundled executable predates that codec.
 
+Download options show the quality labels from YouTube. MP4 prefers H.264 at each resolution and falls back to AV1 when the selected FFmpeg supports it, copying the video stream in both cases.
+
 ```bash
 npm --prefix YoutubeDownloader.Frontend ci
 npm --prefix YoutubeDownloader.Frontend run build

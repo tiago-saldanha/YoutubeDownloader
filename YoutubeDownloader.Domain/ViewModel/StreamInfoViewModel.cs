@@ -1,5 +1,3 @@
-#nullable enable
-
 namespace YoutubeDownloader.Domain.ViewModel
 {
     public readonly record struct StreamInfoViewModel(
@@ -8,5 +6,6 @@ namespace YoutubeDownloader.Domain.ViewModel
         string? AudioCodec,
         string? VideoCodec,
         int Height,
-        int Framerate);
+        int Framerate,
+        string? QualityLabel = null);
 }

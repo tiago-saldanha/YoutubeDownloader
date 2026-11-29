@@ -1,5 +1,3 @@
-#nullable enable
-
 namespace YoutubeDownloader.Application.Services
 {
     public sealed record DownloadJobSnapshot(Guid Id, string VideoId, string Format, int? Height, DownloadJobState State, int Progress,
