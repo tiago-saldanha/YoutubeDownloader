@@ -1,4 +1,4 @@
-﻿@page "/"
+@page "/"
 @using YoutubeDownloader.SharedUI.Components
 
 <PageTitle>Youtube Downloader</PageTitle>
@@ -14,11 +14,12 @@
             <Thumbnail Url="@_viewModel.ThumbnailUrl"
                        Title="@_viewModel.Title" />
 
-            <Format SelectedFormat="@_selectedFormat"
+            <Format AvailableFormats="@AvailableFormats"
+                    SelectedFormat="@_selectedFormat"
                     OnFormatChanged="OnFormatChanged" />
 
-            <Quality SelectedQuality="@_selectedQuality"
-                     SelectedFormat="@_selectedFormat"
+            <Quality AvailableHeights="@AvailableHeights"
+                     SelectedHeight="@_selectedHeight"
                      OnQualityChanged="OnQualityChanged" />
 
             <Actions EstimatedSize="@_estimatedSize"

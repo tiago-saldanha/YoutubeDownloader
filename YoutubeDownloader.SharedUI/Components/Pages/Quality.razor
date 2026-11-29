@@ -1,40 +1,22 @@
-﻿@if (SelectedFormat != "mp3")
+@if (AvailableHeights.Count > 0)
 {
     <MudPaper Class="pa-4 mb-2">
-        <MudText Typo="Typo.subtitle1" Class="mb-2">
-            Quality
-        </MudText>
-
-        <MudToggleGroup T="string"
-                        Value="SelectedQuality"
-                        ValueChanged="HandleInternalChange"
-                        exclusive="true"
-                        Class="d-flex">
-
-            <MudToggleItem Class="flex-grow-1 text-center" Value="@_best">
-                ⭐ Best
-            </MudToggleItem>
-
-            @foreach (var item in _videoQuality)
+        <MudText Typo="Typo.subtitle1" Class="mb-2">Quality</MudText>
+        <MudToggleGroup T="int"
+                        Value="SelectedHeight"
+                        ValueChanged="OnQualityChanged"
+                        SelectionMode="SelectionMode.SingleSelection">
+            <MudToggleItem Value="0">Best</MudToggleItem>
+            @foreach (var height in AvailableHeights)
             {
-                <MudToggleItem Class="flex-grow-1 text-center" Value="@item">
-                    @item
-                </MudToggleItem>
+                <MudToggleItem Value="@height">@($"{height}p")</MudToggleItem>
             }
-
         </MudToggleGroup>
     </MudPaper>
 }
 
 @code {
-    [Parameter] public string SelectedQuality { get; set; } = string.Empty;
-    [Parameter] public string SelectedFormat { get; set; } = string.Empty;
-    [Parameter] public EventCallback<string> OnQualityChanged { get; set; }
-    private readonly List<string> _videoQuality = ["1080", "720", "480"];
-    private readonly string _best = "best";
-
-    public async Task HandleInternalChange(string value)
-    {
-        await OnQualityChanged.InvokeAsync(value);
-    }
+    [Parameter] public IReadOnlyList<int> AvailableHeights { get; set; } = [];
+    [Parameter] public int SelectedHeight { get; set; }
+    [Parameter] public EventCallback<int> OnQualityChanged { get; set; }
 }
