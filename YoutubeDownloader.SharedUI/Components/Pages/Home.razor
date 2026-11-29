@@ -5,7 +5,7 @@
 
 <MudContainer MaxWidth="MaxWidth.Medium" Class="mt-2">
 
-    <Search OnSearch="Search" />
+    <Search OnSearch="Search" Disabled="@_activeJob.HasValue" />
 
     @if (_hasData)
     {
@@ -24,6 +24,7 @@
 
             <Actions EstimatedSize="@_estimatedSize"
                      StatusMessage="@_statusMessage"
+                     DownloadPercent="@_downloadPercent"
                      OnClickDownload="Download"
                      OnClickCancel="Cancel" />
 

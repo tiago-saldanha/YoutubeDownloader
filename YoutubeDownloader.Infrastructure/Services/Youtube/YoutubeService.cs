@@ -42,33 +42,35 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
                 plan.Format == command.Format && plan.Option.Height == command.Height)
                 ?? throw new InvalidOperationException("This format or resolution is no longer available. Search again to refresh the options.");
 
-            var workspace = storage.CreateWorkspace();
+            var audio = manifest.Streams[plan.Audio.Index];
+            var videoStream = plan.Video is { } selectedVideo && selectedVideo.Index != plan.Audio.Index
+                ? manifest.Streams[selectedVideo.Index]
+                : null;
+            var workspace = storage.CreateWorkspace(checked(audio.Size.Bytes + (videoStream?.Size.Bytes ?? 0)));
             try
             {
                 var audioPath = Path.Combine(workspace.Path, "audio");
                 var videoPath = plan.Video switch
                 {
                     null => null,
-                    { } videoStream when videoStream.Index == plan.Audio.Index => audioPath,
+                    { } track when track.Index == plan.Audio.Index => audioPath,
                     _ => Path.Combine(workspace.Path, "video")
                 };
                 var hasSeparateVideo = videoPath is not null && videoPath != audioPath;
                 var audioShare = hasSeparateVideo ? 0.45 : 0.9;
 
-                await client.DownloadStreamAsync(manifest.Streams[plan.Audio.Index], audioPath,
+                await client.DownloadStreamAsync(audio, audioPath,
                     new DownloadProgress(progress, 0, audioShare), cancellationToken);
-                if (hasSeparateVideo && plan.Video is { } selectedVideo)
+                if (videoStream is not null)
                 {
-                    await client.DownloadStreamAsync(manifest.Streams[selectedVideo.Index], videoPath!,
+                    await client.DownloadStreamAsync(videoStream, videoPath!,
                         new DownloadProgress(progress, audioShare, 0.9 - audioShare), cancellationToken);
                 }
 
                 progress.Report(0.9);
                 var stagedFile = Path.Combine(workspace.Path, $"result.{plan.Format}");
-                await ffmpeg.WriteAsync(audioPath, videoPath, stagedFile, plan.ConvertAudio, cancellationToken);
+                await ffmpeg.WriteAsync(audioPath, videoPath, stagedFile, plan.ConvertAudio, workspace.OutputLimit, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
-                if (new FileInfo(stagedFile).Length == 0)
-                    throw new IOException("FFmpeg produced an empty file.");
 
                 var download = storage.Publish(workspace, ownerId, plan.Format, $"{video.Title.FormaterName()}.{plan.Format}");
                 progress.Report(1);

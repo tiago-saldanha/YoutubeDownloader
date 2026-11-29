@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using YoutubeDownloader.Infrastructure.Services;
 using MudBlazor;
@@ -19,7 +21,8 @@ namespace YoutubeDownloader.Web.Extensions
     {
         public static WebApplicationBuilder ConfigureWeb(this WebApplicationBuilder builder)
         {
-            builder.Services.AddControllers();
+            builder.Services.AddControllers().AddJsonOptions(options =>
+                options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
             builder.Services.AddSingleton<IAppInfoService, WebAppInfoService>();
             builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
                 .AddCookie(options =>
@@ -69,8 +72,24 @@ namespace YoutubeDownloader.Web.Extensions
             if (IsWithin(webRoot, root) || IsWithin(root, webRoot))
                 throw new InvalidOperationException("Downloads:Root must be separate from the web root.");
 
+            var jobs = builder.Configuration.GetSection("Jobs").Get<DownloadJobOptions>() ?? new();
+            if (jobs.QueueCapacity is < 1 or > 512 || jobs.Workers is < 1 or > 16 ||
+                jobs.PerSession < 1 || jobs.MaxTrackedJobs < jobs.QueueCapacity + jobs.Workers ||
+                jobs.MaxTrackedJobs > 20_000 ||
+                jobs.ExecutionTimeout <= TimeSpan.Zero || jobs.ExecutionTimeout > TimeSpan.FromHours(1))
+                throw new InvalidOperationException("Invalid Jobs configuration.");
+
+            var storage = builder.Configuration.GetSection("Downloads").Get<DownloadStorageOptions>() ?? new();
+            if (storage.MaxJobBytes <= 1 || storage.MaxStorageBytes < storage.MaxJobBytes ||
+                storage.MaxStorageBytes > 1024 * 1024 * DownloadStorageOptions.MiB ||
+                storage.MinFreeBytes < 0 || storage.MinFreeBytes > 1024 * 1024 * DownloadStorageOptions.MiB)
+                throw new InvalidOperationException("Invalid Downloads storage limits.");
+
+            builder.Services.AddSingleton(jobs);
+            builder.Services.AddSingleton<DownloadJobQueue>();
+            builder.Services.AddHostedService<DownloadJobWorker>();
             builder.Services.AddSingleton(TimeProvider.System);
-            builder.Services.AddSingleton(services => new DownloadStorage(root,
+            builder.Services.AddSingleton(services => new DownloadStorage(root, storage,
                 services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ILogger<DownloadStorage>>()));
             builder.Services.AddHostedService<FileCleanupWorker>();
             builder.Services.Configure<FfmpegOptions>(builder.Configuration.GetSection("Ffmpeg"));

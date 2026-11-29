@@ -1,4 +1,4 @@
-﻿<MudPaper Class="pa-2">
+<MudPaper Class="pa-2">
 
     <MudStack Spacing="1">
 
@@ -62,10 +62,5 @@
         _isDownloading = false;
     }
 
-    public async Task CancelAsync()
-    {
-        _isDownloading = false;
-
-        await OnClickCancel.InvokeAsync();
-    }
+    private Task CancelAsync() => OnClickCancel.InvokeAsync();
 }

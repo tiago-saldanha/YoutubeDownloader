@@ -2,6 +2,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using System.Net;
 using System.Web;
+using YoutubeDownloader.Application.Exceptions;
 using YoutubeDownloader.Infrastructure.Helpers;
 using YoutubeDownloader.Infrastructure.Interfaces.Youtube;
 using YoutubeExplode;
@@ -12,7 +13,7 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
 {
     public class YoutubeDownloadClient : IYoutubeDownloadClient
     {
-        private readonly Lazy<Task<YoutubeClient>> _clientLazy;
+        private Lazy<Task<YoutubeClient>> _clientLazy;
         private readonly IMemoryCache _cache;
         private readonly ILogger<YoutubeDownloadClient> _logger;
 
@@ -83,8 +84,26 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
             IProgress<double> progress,
             CancellationToken cancellationToken)
         {
-            var client = await GetClientAsync();
-            await client.Videos.Streams.DownloadAsync(streamInfo, filePath, progress, cancellationToken);
+            var client = await GetClientAsync(cancellationToken);
+            await using var input = await client.Videos.Streams.GetAsync(streamInfo, cancellationToken);
+            await using var output = new FileStream(filePath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                bufferSize: 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            var limit = streamInfo.Size.Bytes;
+            var buffer = new byte[64 * 1024];
+            long bytes = 0;
+            int read;
+            while ((read = await input.ReadAsync(buffer, cancellationToken)) != 0)
+            {
+                if (read > limit - bytes)
+                    throw new DownloadLimitException("A media stream exceeded its declared size.");
+
+                await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                bytes += read;
+                progress.Report((double)bytes / limit);
+            }
+
+            if (bytes != limit)
+                throw new IOException("A media stream ended before its declared size.");
             _logger.LogInformation("Stream download completed successfully. File saved at {FilePath}.", filePath);
         }
 
@@ -92,7 +111,7 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
             string url,
             CancellationToken cancellationToken)
         {
-            var client = await GetClientAsync();
+            var client = await GetClientAsync(cancellationToken);
             _logger.LogInformation("Starting video fetch for [{Url}].", url);
             return await client.Videos.GetAsync(url, cancellationToken);
         }
@@ -101,7 +120,7 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
             string videoId,
             CancellationToken cancellationToken)
         {
-            var client = await GetClientAsync();
+            var client = await GetClientAsync(cancellationToken);
             var manifest = await client.Videos.Streams.GetManifestAsync(videoId, cancellationToken);
 
             _logger.LogInformation("Manifest successfully downloaded for video [{videoId}].", videoId);
@@ -142,14 +161,31 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
             httpClient.DefaultRequestHeaders.Add("User-Agent", YoutubeDownloaderInfrastructure.UserAgent);
 
             var requestUri = new Uri(YoutubeDownloaderInfrastructure.YoutubeUrl);
-            await httpClient.GetAsync(requestUri);
-
-            var cookies = handler.CookieContainer.GetCookies(requestUri).ToList().AsReadOnly();
-
-            return new YoutubeClient(httpClient, cookies);
+            try
+            {
+                using var response = await httpClient.GetAsync(requestUri);
+                response.EnsureSuccessStatusCode();
+                var cookies = handler.CookieContainer.GetCookies(requestUri).ToList().AsReadOnly();
+                return new YoutubeClient(httpClient, cookies);
+            }
+            catch
+            {
+                httpClient.Dispose();
+                throw;
+            }
         }
 
-        private async Task<YoutubeClient> GetClientAsync()
-            => await _clientLazy.Value;
+        private Task<YoutubeClient> GetClientAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var current = Volatile.Read(ref _clientLazy);
+            if (current.IsValueCreated && current.Value.IsFaulted)
+            {
+                var replacement = new Lazy<Task<YoutubeClient>>(CreateClientAsync);
+                Interlocked.CompareExchange(ref _clientLazy, replacement, current);
+            }
+
+            return Volatile.Read(ref _clientLazy).Value.WaitAsync(cancellationToken);
+        }
     }
 }
