@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using MudBlazor;
 using YoutubeDownloader.Application.Interfaces;
 using YoutubeDownloader.Domain.ViewModel;
@@ -9,6 +11,7 @@ namespace YoutubeDownloader.SharedUI.Components.Pages
     public partial class Home : ComponentBase, IDisposable
     {
         [Inject] public IYoutubeAppService YoutubeAppService { get; set; } = default!;
+        [Inject] public AuthenticationStateProvider AuthenticationState { get; set; } = default!;
         [Inject] public NavigationManager Navigation { get; set; } = default!;
         [Inject] public ISnackbar Snackbar { get; set; } = default!;
 
@@ -104,8 +107,15 @@ namespace YoutubeDownloader.SharedUI.Components.Pages
 
             try
             {
+                var user = (await AuthenticationState.GetAuthenticationStateAsync()).User;
+                if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var ownerId))
+                {
+                    Snackbar.Add("Reload the page to start a download session.", Severity.Warning);
+                    return;
+                }
+
                 var download = await YoutubeAppService.DownloadFileAsync(
-                    command, GetProgress(), _cancelationTokenSource.Token);
+                    command, ownerId, GetProgress(), _cancelationTokenSource.Token);
 
                 Navigation.NavigateTo($"/api/download/{download.Id}", true);
                 Snackbar.Add("Download ready!", Severity.Success);

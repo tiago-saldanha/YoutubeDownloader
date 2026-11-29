@@ -6,6 +6,6 @@ namespace YoutubeDownloader.Application.Interfaces
     public interface IYoutubeAppService
     {
         Task<StreamManifestViewModel> DownloadManifestAsync(DownloadManifestCommand command, CancellationToken cancellationToken);
-        Task<DownloadFileViewModel> DownloadFileAsync(DownloadCommand command, IProgress<double> progress, CancellationToken cancellationToken);
+        Task<DownloadFileViewModel> DownloadFileAsync(DownloadCommand command, Guid ownerId, IProgress<double> progress, CancellationToken cancellationToken);
     }
 }

@@ -1,13 +1,10 @@
 #nullable enable
 
-using Microsoft.Extensions.Logging;
 using YoutubeDownloader.Application.Interfaces;
 using YoutubeDownloader.Application.Services;
 using YoutubeDownloader.Domain.Commands;
 using YoutubeDownloader.Domain.Extensions;
 using YoutubeDownloader.Domain.ViewModel;
-using YoutubeDownloader.Infrastructure.Helpers;
-using YoutubeDownloader.Infrastructure.Interfaces.Cache;
 using YoutubeDownloader.Infrastructure.Interfaces.Ffpmeg;
 using YoutubeDownloader.Infrastructure.Interfaces.Youtube;
 using YoutubeExplode.Common;
@@ -19,8 +16,7 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
     public class YoutubeService(
         IYoutubeDownloadClient client,
         IFfmpegService ffmpeg,
-        IStorageCacheService cache,
-        ILogger<YoutubeService> logger) : IYoutubeService
+        DownloadStorage storage) : IYoutubeService
     {
         public async Task<StreamManifestViewModel> DownloadManifestAsync(
             DownloadManifestCommand command, CancellationToken cancellationToken)
@@ -37,7 +33,7 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
         }
 
         public async Task<DownloadFileViewModel> DownloadFileAsync(
-            DownloadCommand command, IProgress<double> progress, CancellationToken cancellationToken)
+            DownloadCommand command, Guid ownerId, IProgress<double> progress, CancellationToken cancellationToken)
         {
             var videoId = VideoId.Parse(command.VideoId);
             var video = await client.GetVideoAsync($"https://www.youtube.com/watch?v={videoId}", cancellationToken);
@@ -46,16 +42,15 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
                 plan.Format == command.Format && plan.Option.Height == command.Height)
                 ?? throw new InvalidOperationException("This format or resolution is no longer available. Search again to refresh the options.");
 
-            var filePath = FileSystemManager.CreateFile(plan.Format);
-            var workDirectory = Directory.CreateTempSubdirectory("ytd-");
+            var workspace = storage.CreateWorkspace();
             try
             {
-                var audioPath = Path.Combine(workDirectory.FullName, "audio");
+                var audioPath = Path.Combine(workspace.Path, "audio");
                 var videoPath = plan.Video switch
                 {
                     null => null,
                     { } videoStream when videoStream.Index == plan.Audio.Index => audioPath,
-                    _ => Path.Combine(workDirectory.FullName, "video")
+                    _ => Path.Combine(workspace.Path, "video")
                 };
                 var hasSeparateVideo = videoPath is not null && videoPath != audioPath;
                 var audioShare = hasSeparateVideo ? 0.45 : 0.9;
@@ -69,31 +64,19 @@ namespace YoutubeDownloader.Infrastructure.Services.Youtube
                 }
 
                 progress.Report(0.9);
-                var stagedFile = Path.Combine(workDirectory.FullName, $"result.{plan.Format}");
+                var stagedFile = Path.Combine(workspace.Path, $"result.{plan.Format}");
                 await ffmpeg.WriteAsync(audioPath, videoPath, stagedFile, plan.ConvertAudio, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (new FileInfo(stagedFile).Length == 0)
                     throw new IOException("FFmpeg produced an empty file.");
 
-                File.Move(stagedFile, filePath);
-                var download = new DownloadFileViewModel(Guid.NewGuid().ToString(), filePath,
-                    $"{video.Title.FormaterName()}.{plan.Format}");
-                cache.Store(download);
+                var download = storage.Publish(workspace, ownerId, plan.Format, $"{video.Title.FormaterName()}.{plan.Format}");
                 progress.Report(1);
                 return download;
             }
-            catch
-            {
-                FileSystemManager.RemoveFile(filePath);
-                throw;
-            }
             finally
             {
-                try { workDirectory.Delete(recursive: true); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    logger.LogWarning(ex, "Could not clean up temporary media in {Directory}.", workDirectory.FullName);
-                }
+                storage.Finish(workspace);
             }
         }
 
