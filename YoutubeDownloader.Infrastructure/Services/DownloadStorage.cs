@@ -61,7 +61,7 @@ namespace YoutubeDownloader.Infrastructure.Services
                 entry.FilePath = filePath;
                 entry.FileName = fileName;
                 entry.ExpiresAt = clock.GetUtcNow() + Retention;
-                return new DownloadFileViewModel(workspace.Id);
+                return new DownloadFileViewModel(workspace.Id, entry.ExpiresAt);
             }
         }
 

@@ -8,7 +8,8 @@ namespace YoutubeDownloader.Web.Middlewares
     {
         public async Task InvokeAsync(HttpContext context)
         {
-            if (HttpMethods.IsGet(context.Request.Method) && context.Request.Path == "/")
+            if ((HttpMethods.IsGet(context.Request.Method) && context.Request.Path == "/") ||
+                (HttpMethods.IsPost(context.Request.Method) && context.Request.Path == "/api/session" && context.Request.HasJsonContentType()))
             {
                 context.Response.Headers.CacheControl = "private, no-store";
                 if (context.User.Identity?.IsAuthenticated != true)

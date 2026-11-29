@@ -365,3 +365,4 @@ FodyWeavers.xsd
 /YoutubeDownload.Web/wwwroot/downloads
 /output
 /YoutubeDownloader.Web/App_Data/
+/YoutubeDownloader.Web/wwwroot/client/

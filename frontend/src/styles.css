@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: #f6f5f2;
+  --color-foreground: #201d1c;
+  --color-card: #fff;
+  --color-muted: #f1efec;
+  --color-muted-foreground: #625c58;
+  --color-border: #e5e0dc;
+  --color-primary: #bf302a;
+  --color-primary-foreground: #fff;
+  --shadow-panel: 0 1px 2px rgb(36 24 18 / 0.05);
+  --font-sans: Inter, system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+
+  a:focus-visible {
+    @apply outline-2 outline-offset-2 outline-primary;
+  }
+
+  ::selection {
+    @apply bg-primary/20;
+  }
+}

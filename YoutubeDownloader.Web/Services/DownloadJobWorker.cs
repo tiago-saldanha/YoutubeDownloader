@@ -1,6 +1,7 @@
 using YoutubeDownloader.Application.Exceptions;
 using YoutubeDownloader.Application.Interfaces;
 using YoutubeDownloader.Application.Services;
+using YoutubeDownloader.Domain.ViewModel;
 using YoutubeDownloader.Infrastructure.Services;
 
 namespace YoutubeDownloader.Web.Services
@@ -32,15 +33,14 @@ namespace YoutubeDownloader.Web.Services
             using var cancellation = job.Cancellation!;
             using var execution = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token, stoppingToken);
             execution.CancelAfter(options.ExecutionTimeout);
-            Guid? downloadId = null;
+            DownloadFileViewModel? result = null;
             string? error = null;
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
                 var youtube = scope.ServiceProvider.GetRequiredService<IYoutubeAppService>();
-                var download = await youtube.DownloadFileAsync(job.Command, job.OwnerId,
+                result = await youtube.DownloadFileAsync(job.Command, job.OwnerId,
                     new JobProgress(queue, job), execution.Token);
-                downloadId = download.Id;
                 execution.Token.ThrowIfCancellationRequested();
             }
             catch (OperationCanceledException) when (execution.IsCancellationRequested)
@@ -57,9 +57,9 @@ namespace YoutubeDownloader.Web.Services
                 error = "The download failed. Try again.";
             }
 
-            var completion = queue.Complete(job, downloadId, error, stoppingToken.IsCancellationRequested);
-            if (!completion.KeepDownload && downloadId is { } abandoned)
-                storage.Discard(abandoned);
+            var completion = queue.Complete(job, result, error, stoppingToken.IsCancellationRequested);
+            if (!completion.KeepDownload && result is { } abandoned)
+                storage.Discard(abandoned.Id);
 
             try { await completion.CancellationCallbacks; }
             catch (Exception ex) { logger.LogWarning(ex, "Cancellation callback failed for job {JobId}.", job.Id); }

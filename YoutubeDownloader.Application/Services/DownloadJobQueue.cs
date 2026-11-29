@@ -2,6 +2,7 @@
 
 using System.Threading.Channels;
 using YoutubeDownloader.Domain.Commands;
+using YoutubeDownloader.Domain.ViewModel;
 
 namespace YoutubeDownloader.Application.Services
 {
@@ -132,15 +133,15 @@ namespace YoutubeDownloader.Application.Services
             }
         }
 
-        public Completion Complete(Job job, Guid? downloadId, string? error, bool stopping)
+        public Completion Complete(Job job, DownloadFileViewModel? result, string? error, bool stopping)
         {
             lock (_gate)
             {
                 var canceled = job.State == State.Canceling || stopping;
-                var succeeded = !canceled && downloadId.HasValue && error is null;
+                var succeeded = !canceled && result.HasValue && error is null;
                 if (succeeded)
                 {
-                    job.DownloadId = downloadId;
+                    job.Result = result;
                     job.Progress = 100;
                 }
                 MarkFinished(job, canceled ? State.Canceled : succeeded ? State.Succeeded : State.Failed,
@@ -189,7 +190,7 @@ namespace YoutubeDownloader.Application.Services
 
         private static Snapshot ToSnapshot(Job job)
             => new(job.Id, job.Command.VideoId, job.Command.Format, job.Command.Height, job.State,
-                job.Progress, job.CreatedAt, job.FinishedAt, job.DownloadId, job.Error, job.Revision);
+                job.Progress, job.CreatedAt, job.FinishedAt, job.Result?.Id, job.Result?.ExpiresAt, job.Result?.Title, job.Error, job.Revision);
 
         private static bool IsValid(DownloadCommand command)
             => command.VideoId is { Length: 11 } && command.VideoId.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') &&
@@ -200,7 +201,7 @@ namespace YoutubeDownloader.Application.Services
         public enum State { Queued, Running, Canceling, Succeeded, Failed, Canceled }
 
         public sealed record Snapshot(Guid Id, string VideoId, string Format, int? Height, State State, int Progress,
-            DateTimeOffset CreatedAt, DateTimeOffset? FinishedAt, Guid? DownloadId, string? Error, long Revision);
+            DateTimeOffset CreatedAt, DateTimeOffset? FinishedAt, Guid? DownloadId, DateTimeOffset? DownloadExpiresAt, string? Title, string? Error, long Revision);
 
         public sealed record Change(Guid OwnerId, Snapshot Snapshot);
 
@@ -219,7 +220,7 @@ namespace YoutubeDownloader.Application.Services
             internal int Progress { get; set; }
             internal long Revision { get; set; }
             internal DateTimeOffset? FinishedAt { get; set; }
-            internal Guid? DownloadId { get; set; }
+            internal DownloadFileViewModel? Result { get; set; }
             internal string? Error { get; set; }
         }
     }

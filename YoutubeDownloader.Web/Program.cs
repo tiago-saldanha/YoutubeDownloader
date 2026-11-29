@@ -27,6 +27,9 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.MapControllers();
+app.MapPost("/api/session", (HttpRequest request) => request.HasJsonContentType()
+    ? Results.NoContent()
+    : Results.StatusCode(StatusCodes.Status415UnsupportedMediaType));
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -45,8 +48,17 @@ app.UseStaticFiles();
 app.UseAntiforgery();
 app.MapDownloadJobUpdates();
 
-app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode()
-    .AddAdditionalAssemblies(typeof(YoutubeDownloader.SharedUI.Components.Pages.Home).Assembly);
+var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+var clientEntry = Path.Combine(webRoot, "client", "index.html");
+if (File.Exists(clientEntry))
+{
+    app.MapGet("/", () => Results.File(clientEntry, "text/html; charset=utf-8"));
+}
+else
+{
+    app.MapRazorComponents<App>()
+        .AddInteractiveServerRenderMode()
+        .AddAdditionalAssemblies(typeof(YoutubeDownloader.SharedUI.Components.Pages.Home).Assembly);
+}
 
 app.Run();
