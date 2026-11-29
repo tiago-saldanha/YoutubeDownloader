@@ -1,0 +1,32 @@
+# Migração do YoutubeDownloader para Web
+
+## Fase 1 · Linha de base e contratos
+
+Issue [#53](https://github.com/tiago-saldanha/YoutubeDownloader/issues/53). Linha de base observada em 29/11/2026 na branch `test`, sobre o commit `e71c352` e as alterações locais existentes. Os projetos Web e bibliotecas ainda usam .NET 8. O Desktop usa .NET 9 para Windows. As referências atualizadas de YoutubeExplode e YoutubeExplode.Converter estão em `6.6.3`.
+
+### Comportamento a preservar ou corrigir
+
+| Fluxo | Linha de base observada no código | Contrato da migração |
+| --- | --- | --- |
+| Busca | URL de vídeo, título, miniatura, manifesto e estimativa baseada na faixa selecionada. Cache de metadados por 60 minutos e de manifestos por 10. | Preservar a consulta e a prévia. Calcular opções válidas e estimar áudio e vídeo quando forem faixas separadas. |
+| Vídeo | A UI oferece MP4 e WebM com Best, 1080, 720 e 480. A seleção é repetida no backend. O áudio é filtrado pelo contêiner de origem e pode faltar. Converter e FFmpeg juntam as faixas. | Selecionar formato de saída e qualidade numa regra compartilhada pelo manifesto e pelo download. Preferir H.264/AAC para MP4 e VP9/Opus para WebM. Oferecer MKV com faixas compatíveis. Preservar vídeo sempre que possível e oferecer apenas resoluções viáveis sem transcodificar vídeo por padrão. |
+| Áudio | A opção MP3 baixa uma faixa de áudio no contêiner original. O método de conversão para MP3 está fora desse fluxo. | Entregar MP3 com uma faixa de áudio e sem vídeo. Validar o arquivo com ffprobe na fase de mídia. |
+| Progresso e cancelamento | O componente Blazor guarda o token, informa progresso e cancela ao sair. Busca e download compartilham o campo de cancelamento. | Acompanhar o estado por job. Cancelar na fila e durante o processamento e limpar os arquivos parciais. |
+| Entrega | O controller transfere pelo `FileStream` e remove a referência do cache antes de abrir o arquivo. O resultado tem TTL de 5 minutos no cache e o worker varre arquivos antigos pela última escrita. | Manter a transferência por streaming, com armazenamento privado, verificação de proprietário e nova tentativa dentro do prazo. |
+| Histórico e pasta | A página e a gravação do histórico foram removidas na árvore de trabalho. O menu ainda aponta para `/history`. A configuração de pasta é uma preferência do Desktop que não controla a saída real. | Mostrar o histórico da sessão Web. O navegador gerencia o destino no dispositivo. O servidor usa seu diretório privado. |
+
+### Decisões aprovadas
+
+- Uma sessão anônima identificada por cookie é proprietária do job. Consultar, cancelar, receber eventos e baixar exige a mesma sessão.
+- O arquivo concluído fica disponível por 15 minutos a partir da conclusão. O histórico da sessão fica disponível por 24 horas e pode mostrar o resultado mesmo após o arquivo expirar.
+- Reiniciar o servidor interrompe jobs pendentes e em andamento. A aplicação limpa os temporários dessas operações e o usuário pode solicitar o download novamente.
+- A fase 2 migra o caminho Web para .NET 10, renomeia Core para Application, mantém Web como host e move o mapeamento de tipos de mídia para Infrastructure. Domain fica independente do YoutubeExplode. Infrastructure concentra as integrações e os executáveis de mídia. Windows é o ambiente de desenvolvimento e Linux em Docker é o ambiente de execução.
+- A interface oferece vídeo com formato e qualidade ou somente áudio em MP3. SignalR será usado para progresso e a API HTTP recuperará o estado do job.
+
+### Verificações
+
+- Web em Windows, SDK .NET 10.0.404. Restore disponível e build `dotnet build YoutubeDownloader.Web/YoutubeDownloader.Web.csproj --no-restore --nologo` concluído com zero avisos e zero erros. A primeira tentativa em paralelo com Desktop encontrou disputa pelo arquivo gerado de SharedUI (`CS2012`). A repetição após a compilação de SharedUI passou.
+- Desktop em Windows. `dotnet build YoutubeDownloader.Desktop/YoutubeDownloader.Desktop.csproj --no-restore --nologo` falhou com seis erros `CS0246` em `DownloadHistoryService.cs`. As referências antigas não resolvem `IDownloadHistoryService` e `DownloadHistoryEntry`, que foram movidos na árvore de trabalho.
+- Smoke test do host Web em Development. `/` retornou 200 com o conteúdo da página inicial, e `/history` retornou 404. `/settings` retornou 500 porque o host não registra `SettingsService`. `/api/download/{id}` com ID inexistente retornou 500. O cache devolve a struct padrão na falta de uma entrada e o controller tenta abrir seu caminho nulo. A fase de entrega deve cobrir IDs ausentes e expirados.
+- Testes automatizados. `dotnet test` no projeto Web encerrou com código zero, sem executar testes. A solução não tem projeto de testes.
+- Busca no YouTube e processamento de mídia foram caracterizados por leitura do código. Downloads e conversões reais ficam para a fase de mídia.
