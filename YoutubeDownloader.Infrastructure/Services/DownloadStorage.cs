@@ -1,25 +1,39 @@
 #nullable enable
 
 using Microsoft.Extensions.Logging;
+using YoutubeDownloader.Application.Exceptions;
+using YoutubeDownloader.Infrastructure.Configuration;
 using YoutubeDownloader.Domain.ViewModel;
 
 namespace YoutubeDownloader.Infrastructure.Services
 {
-    public sealed class DownloadStorage(string root, TimeProvider clock, ILogger<DownloadStorage> logger)
+    public sealed class DownloadStorage(string root, DownloadStorageOptions options, TimeProvider clock, ILogger<DownloadStorage> logger)
     {
         private static readonly TimeSpan Retention = TimeSpan.FromMinutes(15);
         private readonly Lock _gate = new();
         private readonly Dictionary<Guid, Entry> _entries = [];
 
-        public Workspace CreateWorkspace()
+        public Workspace CreateWorkspace(long inputBytes)
         {
             lock (_gate)
             {
+                if (inputBytes <= 0 || inputBytes >= options.MaxJobBytes)
+                    throw new DownloadLimitException("The selected media exceeds the per-job storage limit.");
+
+                Directory.CreateDirectory(root);
+                var usedBudget = _entries.Values.Sum(entry => entry.ReservedBytes);
+                var activeBudget = _entries.Values.Where(entry => !entry.WorkRemoved)
+                    .Sum(entry => entry.ReservedBytes);
+                var volume = new DriveInfo(OperatingSystem.IsWindows() ? Path.GetPathRoot(root)! : root);
+                if (options.MaxJobBytes > options.MaxStorageBytes - usedBudget ||
+                    options.MaxJobBytes > volume.AvailableFreeSpace - options.MinFreeBytes - activeBudget)
+                    throw new DownloadLimitException("There is not enough storage available for this download.");
+
                 var id = Guid.NewGuid();
                 var workPath = Path.Combine(GetDirectory(id), "work");
-                var workspace = new Workspace(id, workPath);
+                var workspace = new Workspace(id, workPath, options.MaxJobBytes - inputBytes);
                 Directory.CreateDirectory(workPath);
-                _entries.Add(id, new Entry(workspace));
+                _entries.Add(id, new Entry(workspace, options.MaxJobBytes));
                 return workspace;
             }
         }
@@ -34,7 +48,15 @@ namespace YoutubeDownloader.Infrastructure.Services
 
                 var name = $"result.{format}";
                 var filePath = Path.Combine(GetDirectory(workspace.Id), name);
-                File.Move(Path.Combine(workspace.Path, name), filePath);
+                var stagedFile = Path.Combine(workspace.Path, name);
+                var bytes = new FileInfo(stagedFile).Length;
+                if (bytes >= workspace.OutputLimit)
+                    throw new DownloadLimitException("The output exceeds the per-job storage limit.");
+                if (bytes == 0)
+                    throw new IOException("FFmpeg produced an empty file.");
+
+                File.Move(stagedFile, filePath);
+                entry.FileBytes = bytes;
                 entry.OwnerId = ownerId;
                 entry.FilePath = filePath;
                 entry.FileName = fileName;
@@ -50,6 +72,18 @@ namespace YoutubeDownloader.Infrastructure.Services
                 var entry = _entries[workspace.Id];
                 entry.Finished = true;
                 CleanEntry(workspace.Id, entry);
+            }
+        }
+
+        public void Discard(Guid id)
+        {
+            lock (_gate)
+            {
+                if (_entries.TryGetValue(id, out var entry))
+                {
+                    entry.ExpiresAt = clock.GetUtcNow();
+                    CleanEntry(id, entry);
+                }
             }
         }
 
@@ -121,8 +155,11 @@ namespace YoutubeDownloader.Infrastructure.Services
                 return;
             }
 
-            if (!entry.WorkRemoved)
-                entry.WorkRemoved = TryDeleteDirectory(entry.Workspace.Path);
+            if (!entry.WorkRemoved && TryDeleteDirectory(entry.Workspace.Path))
+            {
+                entry.WorkRemoved = true;
+                entry.ReservedBytes = entry.FileBytes;
+            }
         }
 
         private string GetDirectory(Guid id) => Path.Combine(root, id.ToString("N"));
@@ -145,7 +182,7 @@ namespace YoutubeDownloader.Infrastructure.Services
             }
         }
 
-        public sealed record Workspace(Guid Id, string Path);
+        public sealed record Workspace(Guid Id, string Path, long OutputLimit);
 
         public sealed class ReadLease(FileStream stream, string fileName, Action release) : IDisposable
         {
@@ -164,7 +201,7 @@ namespace YoutubeDownloader.Infrastructure.Services
             }
         }
 
-        private sealed class Entry(Workspace workspace)
+        private sealed class Entry(Workspace workspace, long reservedBytes)
         {
             public Workspace Workspace { get; } = workspace;
             public Guid OwnerId { get; set; }
@@ -172,6 +209,8 @@ namespace YoutubeDownloader.Infrastructure.Services
             public string? FileName { get; set; }
             public DateTimeOffset ExpiresAt { get; set; }
             public bool Finished { get; set; }
+            public long ReservedBytes { get; set; } = reservedBytes;
+            public long FileBytes { get; set; }
             public bool WorkRemoved { get; set; }
             public int Readers { get; set; }
         }

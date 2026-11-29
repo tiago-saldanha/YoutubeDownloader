@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.Extensions.Options;
 using YoutubeDownloader.Infrastructure.Configuration;
 using YoutubeDownloader.Infrastructure.Interfaces.Ffpmeg;
@@ -10,7 +11,7 @@ namespace YoutubeDownloader.Infrastructure.Services.Ffmpeg
     public class FfmpegService(IOptions<FfmpegOptions> options) : IFfmpegService
     {
         public async Task WriteAsync(
-            string audioPath, string? videoPath, string outputPath, bool convertAudio, CancellationToken cancellationToken)
+            string audioPath, string? videoPath, string outputPath, bool convertAudio, long outputLimit, CancellationToken cancellationToken)
         {
             var path = options.Value.Path;
             if (string.IsNullOrWhiteSpace(path))
@@ -32,7 +33,8 @@ namespace YoutubeDownloader.Infrastructure.Services.Ffmpeg
                 _ when videoPath == audioPath => ["-i", videoPath, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", "-c:a", convertAudio ? "aac" : "copy"],
                 _ => ["-i", videoPath, "-i", audioPath, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", convertAudio ? "aac" : "copy"]
             };
-            foreach (var argument in new[] { "-nostdin", "-hide_banner", "-loglevel", "error" }.Concat(arguments).Append(outputPath))
+            foreach (var argument in new[] { "-nostdin", "-hide_banner", "-loglevel", "error", "-xerror" }
+                .Concat(arguments).Concat(["-fs", outputLimit.ToString(CultureInfo.InvariantCulture), outputPath]))
                 start.ArgumentList.Add(argument);
 
             cancellationToken.ThrowIfCancellationRequested();

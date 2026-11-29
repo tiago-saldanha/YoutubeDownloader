@@ -1,4 +1,4 @@
-﻿<div class="search-container @(_hasSearched ? "search-top" : "search-center")">
+<div class="search-container @(_hasSearched ? "search-top" : "search-center")">
 
     <MudPaper Class="pa-4 mb-2">
 
@@ -13,7 +13,7 @@
             <MudButton Variant="Variant.Filled"
                        Color="Color.Primary"
                        OnClick="SearchAsync"
-                       Disabled="@_isSearching">
+                       Disabled="@(_isSearching || Disabled)">
                 Search
             </MudButton>
         </MudStack>
@@ -27,6 +27,7 @@
 </div>
 
 @code {
+    [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<string> OnSearch { get; set; }
     private bool _hasSearched;
     private bool _isSearching;
@@ -34,6 +35,9 @@
 
     private async Task SearchAsync()
     {
+        if (_isSearching || Disabled)
+            return;
+
         _isSearching = true;
         _hasSearched = false;
         

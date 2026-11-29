@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using MudBlazor;
 using YoutubeDownloader.Application.Interfaces;
+using YoutubeDownloader.Application.Services;
 using YoutubeDownloader.Domain.ViewModel;
 using YoutubeDownloader.SharedUI.Models;
 
@@ -11,11 +12,14 @@ namespace YoutubeDownloader.SharedUI.Components.Pages
     public partial class Home : ComponentBase, IDisposable
     {
         [Inject] public IYoutubeAppService YoutubeAppService { get; set; } = default!;
+        [Inject] public DownloadJobQueue Jobs { get; set; } = default!;
         [Inject] public AuthenticationStateProvider AuthenticationState { get; set; } = default!;
         [Inject] public NavigationManager Navigation { get; set; } = default!;
         [Inject] public ISnackbar Snackbar { get; set; } = default!;
 
-        private CancellationTokenSource? _cancelationTokenSource;
+        private readonly CancellationTokenSource _lifetime = new();
+        private bool _isSearching;
+        private (Guid OwnerId, Guid Id)? _activeJob;
         private readonly YoutubePageViewModel _viewModel = new();
 
         private bool _hasData;
@@ -23,7 +27,6 @@ namespace YoutubeDownloader.SharedUI.Components.Pages
         private int _selectedHeight;
 
         private int _downloadPercent;
-        private int _lastReportedPercent = -1;
         private string _statusMessage = string.Empty;
 
         private IEnumerable<string> AvailableFormats => _viewModel.Options.Select(option => option.Format).Distinct();
@@ -40,18 +43,24 @@ namespace YoutubeDownloader.SharedUI.Components.Pages
 
         private async Task Search(string url)
         {
+            if (_isSearching || _activeJob.HasValue)
+                return;
+
             if (string.IsNullOrWhiteSpace(url))
             {
                 Snackbar.Add("Paste a valid URL", Severity.Warning);
                 return;
             }
 
-            await PrepareSearchAsync(url);
-            _cancelationTokenSource = new CancellationTokenSource();
+            _isSearching = true;
+            _hasData = false;
+            _viewModel.Url = url;
+            _viewModel.ClearStreams();
+            Snackbar.Add("Searching for video...", Severity.Info);
 
             try
             {
-                await _viewModel.SearchAsync(YoutubeAppService, _cancelationTokenSource.Token);
+                await _viewModel.SearchAsync(YoutubeAppService, _lifetime.Token);
 
                 _hasData = _viewModel.HasResults;
 
@@ -69,7 +78,7 @@ namespace YoutubeDownloader.SharedUI.Components.Pages
             }
             catch (OperationCanceledException)
             {
-                Snackbar.Add("Searching canceled.", Severity.Error);
+                // Navigation stops this component's search.
             }
             catch (Exception ex)
             {
@@ -77,76 +86,72 @@ namespace YoutubeDownloader.SharedUI.Components.Pages
             }
             finally
             {
-                await CleanupAsync();
+                _isSearching = false;
+                await InvokeAsync(StateHasChanged);
             }
-        }
-
-        private async Task PrepareSearchAsync(string url)
-        {
-            _hasData = false;
-
-            _viewModel.Url = url;
-            _viewModel.ClearStreams();
-
-            await InvokeAsync(StateHasChanged);
-
-            _cancelationTokenSource?.Cancel();
-            _cancelationTokenSource?.Dispose();
-
-            Snackbar.Add("Searching for video...", Severity.Info);
         }
 
         private async Task Download()
         {
-            if (!_viewModel.HasResults)
+            if (!_viewModel.HasResults || _activeJob.HasValue)
                 return;
 
             var command = _viewModel.GetDownloadCommand(SelectedOption);
-            await PrepareDownloadAsync();
-            _cancelationTokenSource = new CancellationTokenSource();
+            var cancellationToken = _lifetime.Token;
+            var user = (await AuthenticationState.GetAuthenticationStateAsync()).User;
+            if (cancellationToken.IsCancellationRequested)
+                return;
 
+            if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var ownerId))
+            {
+                Snackbar.Add("Reload the page to start a download session.", Severity.Warning);
+                return;
+            }
+
+            var admission = Jobs.Enqueue(ownerId, command, out var job);
+            if (admission != DownloadJobQueue.Admission.Accepted)
+            {
+                Snackbar.Add(admission == DownloadJobQueue.Admission.SessionLimit
+                    ? "This session has too many active jobs."
+                    : "The download could not be queued. Try again.", Severity.Warning);
+                return;
+            }
+
+            var id = job!.Id;
+            _activeJob = (ownerId, id);
             try
             {
-                var user = (await AuthenticationState.GetAuthenticationStateAsync()).User;
-                if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var ownerId))
+                while (Jobs.Get(ownerId, id) is { } current)
                 {
-                    Snackbar.Add("Reload the page to start a download session.", Severity.Warning);
-                    return;
+                    _downloadPercent = current.Progress;
+                    _statusMessage = current.State switch
+                    {
+                        DownloadJobQueue.State.Queued => "Waiting for a download slot...",
+                        DownloadJobQueue.State.Canceling => "Canceling download...",
+                        _ => $"Downloading {current.Format.ToUpperInvariant()} {current.Progress}%"
+                    };
+
+                    if (current.FinishedAt.HasValue)
+                    {
+                        if (current.DownloadId is { } downloadId)
+                            Navigation.NavigateTo($"/api/download/{downloadId}", true);
+                        else
+                            Snackbar.Add(current.Error ?? "Download canceled.", Severity.Info);
+                        return;
+                    }
+
+                    await InvokeAsync(StateHasChanged);
+                    await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
                 }
-
-                var download = await YoutubeAppService.DownloadFileAsync(
-                    command, ownerId, GetProgress(), _cancelationTokenSource.Token);
-
-                Navigation.NavigateTo($"/api/download/{download.Id}", true);
-                Snackbar.Add("Download ready!", Severity.Success);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                Snackbar.Add("Download canceled.", Severity.Error);
-            }
-            catch (Exception ex)
-            {
-                Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+                // The worker owns the job after admission, even if the circuit closes.
             }
             finally
             {
-                await CleanupAsync();
+                _activeJob = null;
             }
-        }
-
-        private async Task PrepareDownloadAsync()
-        {
-            Snackbar.Add("Starting download...", Severity.Info);
-
-            await InvokeAsync(StateHasChanged);
-        }
-
-        private async Task CleanupAsync()
-        {
-            _cancelationTokenSource?.Dispose();
-            _cancelationTokenSource = null;
-
-            await InvokeAsync(StateHasChanged);
         }
 
         private void CalculateEstimatedSize()
@@ -170,35 +175,16 @@ namespace YoutubeDownloader.SharedUI.Components.Pages
             CalculateEstimatedSize();
         }
 
-        private Progress<double> GetProgress()
-        {
-            _downloadPercent = 0;
-            _lastReportedPercent = -1;
-
-            return new Progress<double>(p =>
-            {
-                var percent = (int)Math.Floor(p * 100);
-
-                if (percent != _lastReportedPercent)
-                {
-                    _lastReportedPercent = percent;
-                    _downloadPercent = percent;
-                    _statusMessage = $"Downloading {_selectedFormat} {percent}%";
-
-                    InvokeAsync(StateHasChanged);
-                }
-            });
-        }
-
         private void Cancel()
         {
-            _cancelationTokenSource?.Cancel();
+            if (_activeJob is { } job)
+                Jobs.Cancel(job.OwnerId, job.Id);
         }
 
         public void Dispose()
         {
-            _cancelationTokenSource?.Cancel();
-            _cancelationTokenSource?.Dispose();
+            _lifetime.Cancel();
+            _lifetime.Dispose();
         }
     }
 }
