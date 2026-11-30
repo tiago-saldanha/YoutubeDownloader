@@ -1,0 +1,9 @@
+services:
+  web:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      AllowedHosts: localhost
+    ports:
+      - "127.0.0.1:8080:8080"
+  nginx:
+    profiles: ["tls"]

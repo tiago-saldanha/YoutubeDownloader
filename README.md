@@ -16,6 +16,10 @@ dotnet run --project YoutubeDownloader.Web --launch-profile http
 
 The built frontend is served at the Web host's root. For live reload, run the Web host with the `http` profile and start `npm --prefix YoutubeDownloader.Frontend run dev` in a second terminal. The Vite proxy defaults to `http://localhost:5167`. Set `YTD_API_ORIGIN` to use a different local backend.
 
+### Run locally with Docker Compose
+
+Run `docker compose up -d` from the repository root and open http://localhost:8080. Compose automatically loads `compose.override.yaml`, which exposes the Web service on loopback in Development mode. The local Nginx service is opt-in through the `tls` profile and requires certificates. After changing the source, run `docker compose up -d --build`.
+
 ### Download storage limits
 
 The server reserves up to 1.5 GiB per download for the source tracks and the output together. The default capacity is 4 GiB for managed storage, with a 256 MiB free-space margin on the volume. The Web host reads `Downloads__MaxJobBytes`, `Downloads__MaxStorageBytes` and `Downloads__MinFreeBytes` as byte counts.
@@ -39,8 +43,8 @@ YTD_TLS_DIR=/srv/youtubedownloader/tls
 ```
 
 ```bash
-docker compose up --build -d
-docker compose ps
+docker compose -f compose.yaml up --build -d
+docker compose -f compose.yaml ps
 ```
 
 Nginx exposes ports 80 and 443 and redirects HTTP to HTTPS. The Web container listens on the private Compose network and accepts forwarded headers from the proxy address. Set `YTD_PROXY_SUBNET`, `YTD_PROXY_IP` and `YTD_WEB_IP` together if the defaults overlap an existing network. Set `YTD_BIND_IP=127.0.0.1` to restrict published ports to loopback.
