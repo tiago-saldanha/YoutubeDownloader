@@ -18,13 +18,19 @@ The built frontend is served at the Web host's root. For live reload, run the We
 
 ### Run locally with Docker Compose
 
-Run `docker compose up -d` from the repository root and open http://localhost:8080. Compose automatically loads `compose.override.yaml`, which exposes the Web service on loopback in Development mode. The local Nginx service is opt-in through the `tls` profile and requires certificates. After changing the source, run `docker compose up -d --build`.
+From the repository root, run the following command and open http://localhost:8080.
+
+```bash
+docker compose -f compose.yaml -f compose.development.yaml up -d --build
+```
+
+The development file exposes the Web service on loopback. To test the VPS resource limits locally, add `-f compose.limits.yaml` before `up`. Local Nginx is available through the `tls` profile and requires certificates.
 
 ### Download storage limits
 
 The server reserves 4 GiB per active download for the source tracks and the output together. The default managed storage budget is 12 GiB, allowing both workers to reserve space while completed downloads are retained. The free-space margin on the volume is 256 MiB. The Web host reads `Downloads__MaxJobBytes`, `Downloads__MaxStorageBytes` and `Downloads__MinFreeBytes` as byte counts.
 
-For local development, set the variables in the shell that starts the Web host. For example, in PowerShell, `$env:Downloads__MaxJobBytes = '2147483648'` lowers the per-download budget to 2 GiB. For Docker Compose, pass the same variables to the `web` service using a `compose.override.yaml` file:
+For local development, set the variables in the shell that starts the Web host. For example, in PowerShell, `$env:Downloads__MaxJobBytes = '2147483648'` lowers the per-download budget to 2 GiB. With Docker Compose, add the setting under `web.environment` in `compose.development.yaml`.
 
 ```yaml
 services:

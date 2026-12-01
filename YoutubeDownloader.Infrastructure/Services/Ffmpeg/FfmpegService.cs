@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using YoutubeDownloader.Infrastructure.Configuration;
@@ -22,53 +21,42 @@ namespace YoutubeDownloader.Infrastructure.Services.Ffmpeg
         public async Task WriteAsync(
             string audioPath, string? videoPath, string outputPath, bool convertAudio, long outputLimit, CancellationToken cancellationToken)
         {
-            var executable = Executable;
-            if (!File.Exists(executable))
-                throw new FileNotFoundException("Configure Ffmpeg:Path or install FFmpeg at the default path.", executable);
-
-            var start = new ProcessStartInfo(executable)
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardError = true,
-                RedirectStandardOutput = true
-            };
-            string[] arguments = videoPath switch
-            {
-                null => ["-i", audioPath, "-map", "0:a:0", "-c:a", "libmp3lame", "-b:a", "192k", "-compression_level:a", "7"],
-                _ when videoPath == audioPath => ["-i", videoPath, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", "-c:a", convertAudio ? "aac" : "copy"],
-                _ => ["-i", videoPath, "-i", audioPath, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", convertAudio ? "aac" : "copy"]
-            };
-            foreach (var argument in new[] { "-nostdin", "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1", "-xerror" }
-                .Concat(arguments).Concat(["-fs", outputLimit.ToString(CultureInfo.InvariantCulture), outputPath]))
-                start.ArgumentList.Add(argument);
-
             cancellationToken.ThrowIfCancellationRequested();
-            using var process = Process.Start(start) ?? throw new InvalidOperationException("FFmpeg did not start.");
+            using var process = FfmpegCommand.Start(Executable, audioPath, videoPath, outputPath, convertAudio, outputLimit);
             var pid = process.Id;
             logger.LogInformation("FFmpeg {Pid} started writing {OutputPath}", pid, outputPath);
-            var output = Task.WhenAll(LogProgressAsync(process.StandardOutput, pid), LogErrorsAsync(process.StandardError, pid));
+
+            await Task.WhenAll(
+                LogProgressAsync(process.StandardOutput, pid),
+                LogErrorsAsync(process.StandardError, pid),
+                WaitForExitAsync(process, cancellationToken));
+
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException($"FFmpeg {pid} failed (exit code {process.ExitCode}).");
+
+            logger.LogInformation("FFmpeg {Pid} finished successfully", pid);
+        }
+
+        private static async Task WaitForExitAsync(Process process, CancellationToken cancellationToken)
+        {
             try
             {
                 await process.WaitForExitAsync(cancellationToken);
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                if (!process.HasExited)
+                try
                 {
-                    try { process.Kill(entireProcessTree: true); }
-                    catch (InvalidOperationException) when (process.HasExited) { }
+                    process.Kill(entireProcessTree: true);
+                }
+                catch (InvalidOperationException) when (process.HasExited)
+                {
+                    // FFmpeg exited between cancellation and the kill request.
                 }
 
                 await process.WaitForExitAsync();
-                await output;
                 throw;
             }
-
-            await output;
-            if (process.ExitCode != 0)
-                throw new InvalidOperationException($"FFmpeg {pid} failed (exit code {process.ExitCode}).");
-            logger.LogInformation("FFmpeg {Pid} finished successfully", pid);
         }
 
         private async Task LogErrorsAsync(StreamReader reader, int pid)
@@ -80,7 +68,8 @@ namespace YoutubeDownloader.Infrastructure.Services.Ffmpeg
         private async Task LogProgressAsync(StreamReader reader, int pid)
         {
             var interval = Stopwatch.StartNew();
-            string mediaTime = "N/A", speed = "N/A";
+            var mediaTime = "N/A";
+            var speed = "N/A";
             while (await reader.ReadLineAsync() is { } line)
             {
                 if (line.StartsWith("out_time=", StringComparison.Ordinal))
