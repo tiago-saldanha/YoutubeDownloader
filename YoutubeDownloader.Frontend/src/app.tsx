@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Clapperboard, Download, Github, Link2, LoaderCircle, Search, TriangleAlert } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { ThemeToggle } from '@/components/theme-toggle'
 import { JobList } from '@/components/job-list'
 import { VideoOptions } from '@/components/video-options'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -37,16 +38,19 @@ export function App() {
             </span>
             YoutubeDownloader
           </a>
-          <a
-            href="https://github.com/tiago-saldanha/YoutubeDownloader"
-            target="_blank"
-            rel="noreferrer"
-            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-            aria-label="Repositório no GitHub"
-          >
-            <Github aria-hidden="true" />
-            <span className="hidden sm:inline">GitHub</span>
-          </a>
+          <div className="flex items-center gap-1">
+            <ThemeToggle />
+            <a
+              href="https://github.com/tiago-saldanha/YoutubeDownloader"
+              target="_blank"
+              rel="noreferrer"
+              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+              aria-label="Repositório no GitHub"
+            >
+              <Github aria-hidden="true" />
+              <span className="hidden sm:inline">GitHub</span>
+            </a>
+          </div>
         </div>
       </header>
 
