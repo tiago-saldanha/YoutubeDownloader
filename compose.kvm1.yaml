@@ -1,0 +1,11 @@
+services:
+  web:
+    cpus: 0.50
+    mem_limit: 256m
+    memswap_limit: 256m
+    environment:
+      Jobs__Workers: "1"
+
+  nginx:
+    cpus: 0.10
+    mem_limit: 128m

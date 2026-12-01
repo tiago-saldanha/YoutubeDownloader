@@ -22,9 +22,9 @@ Run `docker compose up -d` from the repository root and open http://localhost:80
 
 ### Download storage limits
 
-The server reserves up to 1.5 GiB per download for the source tracks and the output together. The default capacity is 4 GiB for managed storage, with a 256 MiB free-space margin on the volume. The Web host reads `Downloads__MaxJobBytes`, `Downloads__MaxStorageBytes` and `Downloads__MinFreeBytes` as byte counts.
+The server reserves 4 GiB per active download for the source tracks and the output together. The default managed storage budget is 12 GiB, allowing both workers to reserve space while completed downloads are retained. The free-space margin on the volume is 256 MiB. The Web host reads `Downloads__MaxJobBytes`, `Downloads__MaxStorageBytes` and `Downloads__MinFreeBytes` as byte counts.
 
-For local development, set the variables in the shell that starts the Web host. For example, in PowerShell, `$env:Downloads__MaxJobBytes = '2147483648'` raises the per-download budget to 2 GiB. For Docker Compose, pass the same variables to the `web` service using a `compose.override.yaml` file:
+For local development, set the variables in the shell that starts the Web host. For example, in PowerShell, `$env:Downloads__MaxJobBytes = '2147483648'` lowers the per-download budget to 2 GiB. For Docker Compose, pass the same variables to the `web` service using a `compose.override.yaml` file:
 
 ```yaml
 services:
@@ -34,6 +34,8 @@ services:
 ```
 
 ### Deploy with Docker Compose
+
+During media processing, `docker compose logs -f web` shows FFmpeg errors, processed media time and encoding speed. MP3 uses libmp3lame at 192 kb/s with compression level 7 to favor faster encoding. This setting can reduce audio quality at the same bitrate.
 
 Set `YTD_HOSTNAME` to the public hostname and `YTD_TLS_DIR` to a directory containing readable `fullchain.pem` and `privkey.pem` files for that name. The defaults are `localhost` and `./deploy/tls`. Put deployment values in an untracked `.env` file at the repository root.
 
