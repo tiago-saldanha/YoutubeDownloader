@@ -89,7 +89,7 @@ export function VideoOptions({ video, option, onOption, onDownload, busy, notice
               As faixas desta opção já excedem o limite por download. Escolha uma resolução menor ou outro formato.
             </p>
           )}
-          {notice && <p role="status" className="text-sm font-medium text-[#276549]">{notice}</p>}
+          {notice && <p role="status" className="text-sm font-medium text-success">{notice}</p>}
           {error && <p role="alert" className="text-sm font-medium text-primary">{error}</p>}
         </div>
       ) : (
@@ -102,6 +102,6 @@ export function VideoOptions({ video, option, onOption, onDownload, busy, notice
 function pill(selected: boolean) {
   return cn(
     'inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-    selected ? 'border-primary bg-[#fff0ee] text-primary' : 'border-border bg-card hover:bg-muted',
+    selected ? 'border-primary bg-selected text-primary' : 'border-border bg-card hover:bg-muted',
   )
 }

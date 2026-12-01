@@ -9,11 +9,40 @@
   --color-border: #e5e0dc;
   --color-primary: #bf302a;
   --color-primary-foreground: #fff;
+  --color-primary-hover: #aa2521;
+  --color-selected: #fff0ee;
+  --color-success: #276549;
+  --color-connected: #33835c;
+  --color-warning: #b5752d;
   --shadow-panel: 0 1px 2px rgb(36 24 18 / 0.05);
   --font-sans: Inter, system-ui, sans-serif;
 }
 
 @layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --color-background: #171514;
+      --color-foreground: #f5efeb;
+      --color-card: #242120;
+      --color-muted: #34302e;
+      --color-muted-foreground: #c5b9b3;
+      --color-border: #806f68;
+      --color-primary: #ff8d83;
+      --color-primary-foreground: #341310;
+      --color-primary-hover: #ffaaa2;
+      --color-selected: #452825;
+      --color-success: #8ad4aa;
+      --color-connected: #78cb9c;
+      --color-warning: #ecae66;
+      --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.28);
+    }
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
   }
