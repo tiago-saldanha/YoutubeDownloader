@@ -52,7 +52,7 @@ export function JobList({ jobs, currentVideo, connected, loading, historyError, 
           <h2 id="queue-title" className="text-lg font-bold tracking-tight">Meus downloads</h2>
         </div>
         <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-          <span aria-hidden="true" className={cn('size-2 rounded-full', connected ? 'bg-[#33835c]' : 'bg-[#b5752d]')} />
+          <span aria-hidden="true" className={cn('size-2 rounded-full', connected ? 'bg-connected' : 'bg-warning')} />
           {connected ? 'Ao vivo' : 'Atualização periódica'}
         </span>
       </div>
